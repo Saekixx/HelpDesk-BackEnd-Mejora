@@ -112,17 +112,12 @@ INSERT INTO software (id_cliente, id_sucursal, nombre_software, categoria, tipo_
 (3, 5, 'POS Retail Suite', 'Punto de Venta', 'Empresarial Ilimitada', 'POS-PACIFICO-KEY', 'RetailSoft', 100, 12, '2026-03-01', '2027-03-01', 'Activo', TRUE, NOW(), NOW());
 
 -- 10. Insertar Equipos
--- ID 1: Cliente 1, Sucursal 1, Área 1, Trabajador 6
--- ID 2: Cliente 1, Sucursal 1, Área 1, Trabajador 6
--- ID 3: Cliente 1, Sucursal 2, Área 3, Trabajador 5
--- ID 4: Cliente 2, Sucursal 3, Área 5, Trabajador 10
--- ID 5: Cliente 3, Sucursal 5, Área 7, Trabajador 13
-INSERT INTO equipos (nombre_equipo, tipo, marca_modelo, num_serie, estado, ult_revision, rev_programada, id_trabajador, id_cliente, id_sucursal, id_area, is_active, created_at, updated_at) VALUES
-('PC-SISTEMAS-01', 'Desktop', 'Dell OptiPlex 7090', 'DL-889900', 'Activo', '2026-01-15', '2026-07-15', 6, 1, 1, 1, TRUE, NOW(), NOW()),
-('LAP-CONTAB-01', 'Laptop', 'Lenovo ThinkPad', 'LN-112233', 'Activo', '2026-02-10', '2026-08-10', 6, 1, 1, 1, TRUE, NOW(), NOW()),
-('PC-NORTE-01', 'Desktop', 'HP ProDesk 400 G9', 'HP-774411', 'Activo', '2026-05-12', '2026-11-12', 5, 1, 2, 3, TRUE, NOW(), NOW()),
-('LAP-CALLAO-01', 'Laptop', 'Dell Latitude 5440', 'DL-552299', 'Activo', '2026-06-20', '2026-12-20', 10, 2, 3, 5, TRUE, NOW(), NOW()),
-('POS-SURCO-01', 'Terminal POS', 'Epson OmniLink TM-T88VI', 'EP-336699', 'Activo', '2026-07-05', '2027-01-05', 13, 3, 5, 7, TRUE, NOW(), NOW());
+INSERT INTO equipos (nombre_equipo, tipo, marca_modelo, num_serie, estado, ult_revision, rev_programada, id_trabajador, id_cliente, id_sucursal, id_area, observaciones, is_active, created_at, updated_at) VALUES
+('PC-SISTEMAS-01', 'Desktop', 'Dell OptiPlex 7090', 'DL-889900', 'Activo', '2026-01-15', '2026-07-15', 6, 1, 1, 1, 'Estación principal del área de sistemas', TRUE, NOW(), NOW()),
+('LAP-CONTAB-01', 'Laptop', 'Lenovo ThinkPad', 'LN-112233', 'Activo', '2026-02-10', '2026-08-10', 6, 1, 1, 1, 'Equipo portátil asignado a contabilidad', TRUE, NOW(), NOW()),
+('PC-NORTE-01', 'Desktop', 'HP ProDesk 400 G9', 'HP-774411', 'Activo', '2026-05-12', '2026-11-12', 5, 1, 2, 3, 'Estación operativa de sucursal norte', TRUE, NOW(), NOW()),
+('LAP-CALLAO-01', 'Laptop', 'Dell Latitude 5440', 'DL-552299', 'Activo', '2026-06-20', '2026-12-20', 10, 2, 3, 5, 'Equipo de logística y despacho en Callao', TRUE, NOW(), NOW()),
+('POS-SURCO-01', 'Terminal POS', 'Epson OmniLink TM-T88VI', 'EP-336699', 'Activo', '2026-07-05', '2027-01-05', 13, 3, 5, 7, 'Terminal de caja principal en Surco', TRUE, NOW(), NOW());
 
 -- 11. Insertar Catálogo de Hardware
 INSERT INTO hardware (tipo_componente, marca_modelo, numero_serie, proveedor, fecha_compra, costo_unitario, url_factura, estado, id_equipo_actual, created_at, updated_at) VALUES
@@ -135,10 +130,10 @@ INSERT INTO software_equipos (id_software, id_equipo, licencia_especifica, corre
 (1, 2, 'O365-KEY-2222', 'jorge.sede1@empresa1.com', '$2b$10$L9WqvZ/2MA57qBqdmzp6PuthNnR51zuKAv2vwswCwCH1lDmNe2A5S', NOW(), '2027-01-01', 'Instalado para gerencia', TRUE, NOW(), NOW()),
 (2, 2, 'PS-KEY-9999', 'diseno@innovaciontech.com', '$2b$10$L9WqvZ/2MA57qBqdmzp6PuthNnR51zuKAv2vwswCwCH1lDmNe2A5S', NOW(), '2027-02-01', 'Licencia individual de diseño', TRUE, NOW(), NOW());
 
--- 13. Registrar Historial de Hardware
-INSERT INTO registro_hardware (fecha_instalacion, motivo_retiro, salud_smart, is_actual, id_hardware, id_equipo, id_tecnico_resp, created_at, updated_at) VALUES
-(NOW(), NULL, '100% OK - NVMe Saludable', TRUE, 1, 1, 3, NOW(), NOW()),
-(NOW(), NULL, '98% OK - RAM Estable', TRUE, 2, 2, 3, NOW(), NOW());
+-- 13. Registrar Historial de Hardware (incluyendo motivo_instalacion)
+INSERT INTO registro_hardware (fecha_instalacion, motivo_instalacion, fecha_retiro, motivo_retiro, salud_smart, is_actual, id_hardware, id_equipo, id_tecnico_resp, created_at, updated_at) VALUES
+(NOW(), 'Instalación inicial de unidad NVMe para sistema operativo', NULL, NULL, '100% OK - NVMe Saludable', TRUE, 1, 1, 3, NOW(), NOW()),
+(NOW(), 'Ampliación de memoria RAM a 16GB DDR4', NULL, NULL, '98% OK - RAM Estable', TRUE, 2, 2, 3, NOW(), NOW());
 
 -- 14. Insertar Tickets
 INSERT INTO tickets (pin, asunto, detalle, estado, id_equipo, id_trabajador, id_soporte, es_software, created_at, updated_at) VALUES

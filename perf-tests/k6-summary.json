@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-11-27T04:35:56.950Z",
+  "baseUrl": "http://host.docker.internal:3000",
+  "scenario": "ramp-up -> sustained -> stress peak -> ramp-down",
+  "http_req_duration": {
+    "avg": 55.15341746244353,
+    "min": 1.496629,
+    "med": 5.2027665,
+    "max": 928.734913,
+    "p(90)": 63.088452299999986,
+    "p(95)": 468.68632004999984
+  },
+  "http_req_failed": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 32218
+  },
+  "unexpected_http_errors": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 32218
+  },
+  "login_duration_ms": {
+    "min": 49.212689,
+    "med": 233.07379500000002,
+    "max": 928.734913,
+    "p(90)": 778.8015250000001,
+    "p(95)": 849.0766011499999,
+    "avg": 327.65976516599477
+  },
+  "created_tickets": {
+    "rate": 23.5417710796248,
+    "count": 2478
+  }
+}

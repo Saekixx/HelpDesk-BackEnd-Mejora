@@ -22,11 +22,11 @@ import { CreateCitaDto } from '../../dtos/citas/create-cita.dto';
 export class CreateCitaAndDerivateTicketUseCase {
   constructor(
     @Inject(CITA_SOPORTE_REPOSITORY)
-    private readonly citaRepository: CitaSoporteRepositoryPort,
+    private readonly citaRepository: CitaSoporteRepositoryPort, // Repositorio para operaciones con citas de soporte
     @Inject(SOFT_LOCK_REPOSITORY)
-    private readonly softLockRepository: SoftLockRepositoryPort,
-    private readonly derivateTicketUseCase: DerivateTicketToInSituUseCase,
-    private readonly registerDerivationAuditUseCase: RegisterDerivationAuditUseCase,
+    private readonly softLockRepository: SoftLockRepositoryPort, // Repositorio para operaciones con SoftLocks
+    private readonly derivateTicketUseCase: DerivateTicketToInSituUseCase, // Caso de uso para derivar tickets a In-Situ
+    private readonly registerDerivationAuditUseCase: RegisterDerivationAuditUseCase, // 
   ) {}
 
   async execute(dto: CreateCitaDto): Promise<CitaSoporte> {

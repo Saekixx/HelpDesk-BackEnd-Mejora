@@ -111,7 +111,9 @@ export class AutoAssignInsituUseCase {
               id_tecnico: evalItem.tecnico.id_usuario,
               nombre_tecnico: `${evalItem.tecnico.nombre} ${evalItem.tecnico.apellido}`,
               franja_recomendada: franjaCita,
-              motivo_asignacion: `Se asignó a ${evalItem.tecnico.nombre} ${evalItem.tecnico.apellido} para la franja ${franjaCita} porque ya cuenta con ${ticketsEnFranja} ticket(s) programado(s) en la misma sucursal ("${sucursal.nombre_sucursal}") para esta fecha. ¡Se optimiza el desplazamiento!`,
+              motivo_asignacion: `Se asignó a ${evalItem.tecnico.nombre} ${evalItem.tecnico.apellido} 
+              para la franja ${franjaCita} porque ya cuenta con ${ticketsEnFranja} ticket(s) programado(s) 
+              en la misma sucursal ("${sucursal.nombre_sucursal}") para esta fecha. ¡Se optimiza el desplazamiento!`,
               es_agrupado_por_sucursal: true,
             };
           }
@@ -138,7 +140,9 @@ export class AutoAssignInsituUseCase {
             id_tecnico: evalItem.tecnico.id_usuario,
             nombre_tecnico: `${evalItem.tecnico.nombre} ${evalItem.tecnico.apellido}`,
             franja_recomendada: franja,
-            motivo_asignacion: `No se encontraron visitas previas en esta sucursal para la fecha. Se asignó automáticamente a ${evalItem.tecnico.nombre} ${evalItem.tecnico.apellido} (${franja}) por tener la menor carga operativa en la zona (${evalItem.cargaTotal} ticket(s) activos).`,
+            motivo_asignacion: `No se encontraron visitas previas en esta sucursal para la fecha. 
+            Se asignó automáticamente a ${evalItem.tecnico.nombre} ${evalItem.tecnico.apellido} (${franja}) por tener 
+            la menor carga operativa en la zona (${evalItem.cargaTotal} ticket(s) activos).`,
             es_agrupado_por_sucursal: false,
           };
         }
