@@ -154,3 +154,18 @@ export class SoftwareNoPerteneceAClienteException extends DomainException {
     super('El software seleccionado no pertenece al cliente del equipo', 400);
   }
 }
+
+// La asignación de software que sale no existe o ya no está activa (404).
+export class SoftwareAsignadoSalienteNotFoundException extends DomainException {
+  constructor() {
+    super('La licencia saliente no existe o ya no está activa', 404);
+  }
+}
+
+// La asignación de software que sale existe pero está instalada en otro equipo
+// (400).
+export class SoftwareSalienteNoPerteneceEquipoException extends DomainException {
+  constructor() {
+    super('La licencia saliente no pertenece a este equipo', 400);
+  }
+}

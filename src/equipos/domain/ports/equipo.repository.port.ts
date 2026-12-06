@@ -13,6 +13,8 @@ import { RegistrarInstalarComponenteData } from '../dto/registrar-instalar-compo
 import { RegistrarEReemplazarComponenteData } from '../dto/registrar-reemplazar-componente-data.dto';
 import { AsignarSoftwareStockData } from '../dto/asignar-software-stock-data.dto';
 import { RegistrarYAsignarSoftwareData } from '../dto/registrar-asignar-software-data.dto';
+import { ReemplazarSoftwareStockData } from '../dto/reemplazar-software-stock-data.dto';
+import { RegistrarYReemplazarSoftwareData } from '../dto/registrar-reemplazar-software-data.dto';
 
 export const EQUIPO_REPOSITORY = 'EQUIPO_REPOSITORY';
 
@@ -229,5 +231,68 @@ export interface EquipoRepositoryPort {
   registrarYAsignarSoftware(
     idEquipo: number,
     data: RegistrarYAsignarSoftwareData,
+  ): Promise<void>;
+
+  // Reemplaza una licencia instalada en el equipo por otra de un software que
+  // está en stock
+  // (POST /equipos/:id/software/:idSoftwareEquipos/reemplazar-stock). En una
+  // sola transacción:
+  // - La asignación saliente se retira (is_active = false) con una escritura
+  //   condicional a que siga activa en este equipo, así dos reemplazos
+  //   simultáneos no pueden retirarla dos veces. Se libera su cupo
+  //   (licencias_usadas - 1, sin bajar de 0).
+  // - Se reserva un cupo del software nuevo de forma atómica (activo y con
+  //   licencias_usadas < limite_equipos). La liberación va antes, de modo que
+  //   cambiar la clave dentro de un mismo software con el cupo lleno funciona.
+  // - Se crea la nueva asignación en software_equipos con la licencia
+  //   específica, el motivo del cambio como observaciones, la fecha de
+  //   vencimiento heredada de fecha_caducidad del software y la fecha de
+  //   instalación actual.
+  // Si algo falla no se escribe nada: la licencia saliente sigue activa.
+  // Lanza:
+  // - EquipoNotFoundException: el equipo no existe.
+  // - SoftwareAsignadoSalienteNotFoundException: la asignación saliente no
+  //   existe o ya no está activa.
+  // - SoftwareSalienteNoPerteneceEquipoException: la asignación saliente está
+  //   instalada en otro equipo.
+  // - SoftwareNotFoundException: el software nuevo no existe o no está activo.
+  // - SoftwareSinLicenciasDisponiblesException: no quedan cupos.
+  // - LicenciaEspecificaDuplicadaException: la licencia específica ya está
+  //   asignada de forma activa.
+  // `idTecnico` forma parte del contrato, pero software_equipos no tiene
+  // columna para el técnico, por lo que no se persiste. Solo persiste: reglas
+  // como que el equipo esté activo o que software y equipo sean del mismo
+  // cliente se validan en el caso de uso.
+  reemplazarSoftwareStock(
+    idEquipo: number,
+    idSoftwareEquiposSaliente: number,
+    data: ReemplazarSoftwareStockData,
+  ): Promise<void>;
+
+  // Reemplaza una licencia instalada en el equipo por un software nuevo que se
+  // registra en el mismo acto
+  // (POST /equipos/:id/software/:idSoftwareEquipos/registrar-reemplazar). En
+  // una sola transacción retira la asignación saliente (igual que
+  // reemplazarSoftwareStock), crea el software (limite_equipos = 1,
+  // licencias_usadas = 1, estado "Activo", con el cliente y la sucursal del
+  // equipo) y su asignación en software_equipos (licencia específica,
+  // credenciales ya cifradas, fechas y motivo del cambio como observaciones).
+  // Si algo falla no queda ni el software nuevo ni cambios en la licencia
+  // saliente.
+  // Lanza:
+  // - EquipoNotFoundException: el equipo no existe.
+  // - SoftwareAsignadoSalienteNotFoundException: la asignación saliente no
+  //   existe o ya no está activa.
+  // - SoftwareSalienteNoPerteneceEquipoException: la asignación saliente está
+  //   instalada en otro equipo.
+  // - LicenciaEspecificaDuplicadaException: la licencia específica ya está
+  //   asignada de forma activa.
+  // `idTecnico` forma parte del contrato, pero software_equipos no tiene
+  // columna para el técnico, por lo que no se persiste. Solo persiste: reglas
+  // como que el equipo esté activo se validan en el caso de uso.
+  registrarYReemplazarSoftware(
+    idEquipo: number,
+    idSoftwareEquiposSaliente: number,
+    data: RegistrarYReemplazarSoftwareData,
   ): Promise<void>;
 }

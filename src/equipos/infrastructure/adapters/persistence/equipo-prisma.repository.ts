@@ -20,6 +20,8 @@ import { RegistrarInstalarComponenteData } from '@/equipos/domain/dto/registrar-
 import { RegistrarEReemplazarComponenteData } from '@/equipos/domain/dto/registrar-reemplazar-componente-data.dto';
 import { AsignarSoftwareStockData } from '@/equipos/domain/dto/asignar-software-stock-data.dto';
 import { RegistrarYAsignarSoftwareData } from '@/equipos/domain/dto/registrar-asignar-software-data.dto';
+import { ReemplazarSoftwareStockData } from '@/equipos/domain/dto/reemplazar-software-stock-data.dto';
+import { RegistrarYReemplazarSoftwareData } from '@/equipos/domain/dto/registrar-reemplazar-software-data.dto';
 import { EstadoHardware } from '@/hardware/domain/enums/estado-hardware.enum';
 import {
   ComponenteHardwareNotFoundException,
@@ -28,7 +30,9 @@ import {
   EquipoNotFoundException,
   LicenciaEspecificaDuplicadaException,
   NumeroSerieComponenteDuplicadoException,
+  SoftwareAsignadoSalienteNotFoundException,
   SoftwareNotFoundException,
+  SoftwareSalienteNoPerteneceEquipoException,
   SoftwareSinLicenciasDisponiblesException,
   TecnicoResponsableNoDisponibleException,
   TrabajadorEquipoNoDisponibleException,
@@ -522,6 +526,108 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
     }
   }
 
+  // Reemplaza una licencia por otra de stock. Todo ocurre en una transacción:
+  // si falla la reserva del cupo nuevo o la creación de la asignación, la
+  // licencia saliente sigue activa y los contadores no cambian.
+  async reemplazarSoftwareStock(
+    idEquipo: number,
+    idSoftwareEquiposSaliente: number,
+    data: ReemplazarSoftwareStockData,
+  ): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.asegurarEquipoExiste(tx, idEquipo);
+        await this.retirarAsignacionSoftware(
+          tx,
+          idEquipo,
+          idSoftwareEquiposSaliente,
+        );
+        await this.reservarCupoSoftware(tx, data.idSoftware);
+        await this.asegurarLicenciaNoDuplicada(tx, data.licenciaEspecifica);
+
+        const software = await tx.software.findUnique({
+          where: { id_software: data.idSoftware },
+          select: { fecha_caducidad: true },
+        });
+        if (!software) throw new SoftwareNotFoundException();
+
+        await tx.software_equipos.create({
+          data: {
+            id_software: data.idSoftware,
+            id_equipo: idEquipo,
+            licencia_especifica: data.licenciaEspecifica,
+            fecha_instalacion: new Date(),
+            fecha_vencimiento: software.fecha_caducidad,
+            observaciones: data.motivoCambio,
+            is_active: true,
+          },
+        });
+      });
+    } catch (error) {
+      throw this.translateSoftwareError(error);
+    }
+  }
+
+  // Reemplaza una licencia por un software nuevo (licencia individual: cupo 1,
+  // ya consumido). Hereda cliente y sucursal del equipo. Todo ocurre en una
+  // transacción: si falla la creación no queda el software huérfano ni la
+  // licencia saliente retirada.
+  async registrarYReemplazarSoftware(
+    idEquipo: number,
+    idSoftwareEquiposSaliente: number,
+    data: RegistrarYReemplazarSoftwareData,
+  ): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const equipo = await tx.equipos.findUnique({
+          where: { id_equipo: idEquipo },
+          select: { id_cliente: true, id_sucursal: true },
+        });
+        if (!equipo) throw new EquipoNotFoundException();
+
+        await this.retirarAsignacionSoftware(
+          tx,
+          idEquipo,
+          idSoftwareEquiposSaliente,
+        );
+        await this.asegurarLicenciaNoDuplicada(tx, data.licenciaEspecifica);
+
+        const software = await tx.software.create({
+          data: {
+            id_cliente: equipo.id_cliente,
+            id_sucursal: equipo.id_sucursal,
+            nombre_software: data.nombreSoftware,
+            categoria: data.categoria,
+            tipo_licencia: data.tipoLicencia,
+            proveedor: data.proveedor,
+            limite_equipos: 1,
+            licencias_usadas: 1,
+            fecha_caducidad: data.fechaVencimiento,
+            estado: software_estado.Activo,
+            is_active: true,
+          },
+          select: { id_software: true },
+        });
+
+        await tx.software_equipos.create({
+          data: {
+            id_software: software.id_software,
+            id_equipo: idEquipo,
+            licencia_especifica: data.licenciaEspecifica,
+            correo_asociado: data.correoAsociado,
+            password_enc: data.passwordEnc,
+            fecha_instalacion: data.fechaInstalacion,
+            fecha_vencimiento: data.fechaVencimiento,
+            observaciones: data.motivoCambio,
+            is_active: true,
+          },
+        });
+      });
+    } catch (error) {
+      throw this.translateSoftwareError(error);
+    }
+  }
+
   private async asegurarEquipoExiste(
     tx: Prisma.TransactionClient,
     idEquipo: number,
@@ -710,6 +816,43 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
     throw existeActivo
       ? new SoftwareSinLicenciasDisponiblesException()
       : new SoftwareNotFoundException();
+  }
+
+  // Retira la asignación de software saliente de un equipo: is_active = false
+  // y libera un cupo del software (licencias_usadas - 1, sin bajar de 0). El
+  // retiro es condicional a que la asignación siga activa en este equipo
+  // (updateMany), de modo que sirve a la vez de verificación y de bloqueo
+  // frente a retiros concurrentes. Si no se retiró se distingue el motivo: la
+  // asignación está en otro equipo (400) o no existe / ya no está activa
+  // (404). Debe llamarse dentro de una transacción.
+  private async retirarAsignacionSoftware(
+    tx: Prisma.TransactionClient,
+    idEquipo: number,
+    idSoftwareEquipos: number,
+  ): Promise<void> {
+    const saliente = await tx.software_equipos.findUnique({
+      where: { id_software_equipos: idSoftwareEquipos },
+      select: { id_software: true, id_equipo: true, is_active: true },
+    });
+    if (!saliente) throw new SoftwareAsignadoSalienteNotFoundException();
+    if (saliente.id_equipo !== idEquipo) {
+      throw new SoftwareSalienteNoPerteneceEquipoException();
+    }
+
+    const { count } = await tx.software_equipos.updateMany({
+      where: {
+        id_software_equipos: idSoftwareEquipos,
+        id_equipo: idEquipo,
+        is_active: true,
+      },
+      data: { is_active: false, updated_at: new Date() },
+    });
+    if (count === 0) throw new SoftwareAsignadoSalienteNotFoundException();
+
+    await tx.software.updateMany({
+      where: { id_software: saliente.id_software, licencias_usadas: { gt: 0 } },
+      data: { licencias_usadas: { decrement: 1 }, updated_at: new Date() },
+    });
   }
 
   // Una licencia específica (clave) no puede estar asignada de forma activa a
