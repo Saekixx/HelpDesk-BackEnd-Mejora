@@ -20,6 +20,8 @@ import { MontarComponenteStockUseCase } from '@/equipos/application/use-cases/mo
 import { RegistrarEInstalarComponenteUseCase } from '@/equipos/application/use-cases/registrar-e-instalar-componente.use-case';
 import { ReemplazarComponenteStockUseCase } from '@/equipos/application/use-cases/reemplazar-componente-stock.use-case';
 import { RegistrarEReemplazarComponenteUseCase } from '@/equipos/application/use-cases/registrar-e-reemplazar-componente.use-case';
+import { AsignarSoftwareStockUseCase } from '@/equipos/application/use-cases/asignar-software-stock.use-case';
+import { RegistrarYAsignarSoftwareUseCase } from '@/equipos/application/use-cases/registrar-y-asignar-software.use-case';
 import { GetEquiposQueryDto } from '../dtos/get-equipos-query.dto';
 import { GetEquipoOptionsQueryDto } from '../dtos/get-equipo-options-query.dto';
 import { CreateEquipoHttpDto } from '../dtos/create-equipo-http.dto';
@@ -28,6 +30,8 @@ import { MontarComponenteStockHttpDto } from '../dtos/montar-componente-stock-ht
 import { RegistrarInstalarComponenteHttpDto } from '../dtos/registrar-instalar-componente-http.dto';
 import { ReemplazarComponenteStockHttpDto } from '../dtos/reemplazar-componente-stock-http.dto';
 import { RegistrarReemplazarComponenteHttpDto } from '../dtos/registrar-reemplazar-componente-http.dto';
+import { AsignarSoftwareStockHttpDto } from '../dtos/asignar-software-stock-http.dto';
+import { RegistrarAsignarSoftwareHttpDto } from '../dtos/registrar-asignar-software-http.dto';
 import {
   JwtAuthGuard,
   JwtPayload,
@@ -47,6 +51,8 @@ import {
   ApiRegistrarEInstalarComponenteSwagger,
   ApiReemplazarComponenteStockSwagger,
   ApiRegistrarEReemplazarComponenteSwagger,
+  ApiAsignarSoftwareStockSwagger,
+  ApiRegistrarYAsignarSoftwareSwagger,
   ApiGetEquipoOptionsSwagger,
   ApiGetEquipoEstadisticasSwagger,
 } from '../docs/equipo.swagger';
@@ -71,6 +77,8 @@ export class EquipoController {
     private readonly registrarEInstalarComponenteUseCase: RegistrarEInstalarComponenteUseCase,
     private readonly reemplazarComponenteStockUseCase: ReemplazarComponenteStockUseCase,
     private readonly registrarEReemplazarComponenteUseCase: RegistrarEReemplazarComponenteUseCase,
+    private readonly asignarSoftwareStockUseCase: AsignarSoftwareStockUseCase,
+    private readonly registrarYAsignarSoftwareUseCase: RegistrarYAsignarSoftwareUseCase,
   ) {}
 
   @Get()
@@ -220,6 +228,35 @@ export class EquipoController {
     );
     return {
       message: 'Componente registrado y reemplazado exitosamente',
+      data: null,
+    };
+  }
+
+  // El técnico responsable es el usuario autenticado que realiza la asignación
+  // (no se acepta en el body).
+  @Post(':id/software/asignar-stock')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiAsignarSoftwareStockSwagger()
+  async asignarSoftwareStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AsignarSoftwareStockHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.asignarSoftwareStockUseCase.execute(id, dto, user.sub);
+    return { message: 'Software asignado exitosamente', data: null };
+  }
+
+  @Post(':id/software/registrar-asignar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiRegistrarYAsignarSoftwareSwagger()
+  async registrarYAsignarSoftware(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RegistrarAsignarSoftwareHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.registrarYAsignarSoftwareUseCase.execute(id, dto, user.sub);
+    return {
+      message: 'Software registrado y asignado exitosamente',
       data: null,
     };
   }

@@ -11,6 +11,8 @@ import { GetEquipoOptionsFilterDto } from '../dto/get-equipo-options-filter.dto'
 import { CreateEquipoData } from '../dto/create-equipo-data.dto';
 import { RegistrarInstalarComponenteData } from '../dto/registrar-instalar-componente-data.dto';
 import { RegistrarEReemplazarComponenteData } from '../dto/registrar-reemplazar-componente-data.dto';
+import { AsignarSoftwareStockData } from '../dto/asignar-software-stock-data.dto';
+import { RegistrarYAsignarSoftwareData } from '../dto/registrar-asignar-software-data.dto';
 
 export const EQUIPO_REPOSITORY = 'EQUIPO_REPOSITORY';
 
@@ -173,5 +175,59 @@ export interface EquipoRepositoryPort {
     idEquipo: number,
     idHardwareActual: number,
     data: RegistrarEReemplazarComponenteData,
+  ): Promise<void>;
+
+  // Devuelve el cliente dueño del software (null si el software no tiene
+  // cliente) o null si el software no existe. Solo lectura: lo usa el caso de
+  // uso para validar la pertenencia al mismo cliente del equipo antes de
+  // asignar desde stock; la disponibilidad real (activo y con cupo) la
+  // valida el repositorio dentro de la transacción.
+  findSoftwareClienteById(
+    idSoftware: number,
+  ): Promise<{ id_cliente: number | null } | null>;
+
+  // Asigna al equipo una licencia de software que está en stock
+  // (POST /equipos/:id/software/asignar-stock). En una sola transacción:
+  // - Reserva un cupo del software de forma atómica (licencias_usadas + 1)
+  //   solo si sigue activo (is_active y estado "Activo") y con cupo
+  //   (licencias_usadas < limite_equipos), de modo que dos asignaciones
+  //   simultáneas no puedan sobrepasar el límite.
+  // - Crea la asignación en software_equipos con la licencia específica, las
+  //   observaciones, la fecha de vencimiento heredada de fecha_caducidad del
+  //   software y la fecha de instalación actual. El software no tiene correo,
+  //   por lo que correo_asociado queda vacío.
+  // Si algo falla no se escribe nada: el contador no se incrementa.
+  // Lanza:
+  // - EquipoNotFoundException: el equipo no existe.
+  // - SoftwareNotFoundException: el software no existe o no está activo.
+  // - SoftwareSinLicenciasDisponiblesException: no quedan cupos.
+  // - LicenciaEspecificaDuplicadaException: la licencia específica ya está
+  //   asignada de forma activa.
+  // `idTecnico` forma parte del contrato, pero software_equipos no tiene
+  // columna para el técnico, por lo que no se persiste. Solo persiste: reglas
+  // como que el equipo esté activo o que software y equipo sean del mismo
+  // cliente se validan en el caso de uso.
+  asignarSoftwareStock(
+    idEquipo: number,
+    data: AsignarSoftwareStockData,
+  ): Promise<void>;
+
+  // Registra un software nuevo y lo asigna al equipo
+  // (POST /equipos/:id/software/registrar-asignar). En una sola transacción
+  // crea el software (limite_equipos = 1, licencias_usadas = 1, estado
+  // "Activo", con el cliente y la sucursal del equipo) y su asignación en
+  // software_equipos (licencia específica, credenciales ya cifradas, fechas de
+  // instalación/vencimiento y observaciones); si algo falla no queda ni el
+  // software ni la asignación.
+  // Lanza:
+  // - EquipoNotFoundException: el equipo no existe.
+  // - LicenciaEspecificaDuplicadaException: la licencia específica ya está
+  //   asignada de forma activa.
+  // `idTecnico` forma parte del contrato, pero software_equipos no tiene
+  // columna para el técnico, por lo que no se persiste. Solo persiste: reglas
+  // como que el equipo esté activo se validan en el caso de uso.
+  registrarYAsignarSoftware(
+    idEquipo: number,
+    data: RegistrarYAsignarSoftwareData,
   ): Promise<void>;
 }

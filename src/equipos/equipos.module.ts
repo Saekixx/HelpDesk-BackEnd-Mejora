@@ -15,6 +15,8 @@ import { MontarComponenteStockUseCase } from './application/use-cases/montar-com
 import { RegistrarEInstalarComponenteUseCase } from './application/use-cases/registrar-e-instalar-componente.use-case';
 import { ReemplazarComponenteStockUseCase } from './application/use-cases/reemplazar-componente-stock.use-case';
 import { RegistrarEReemplazarComponenteUseCase } from './application/use-cases/registrar-e-reemplazar-componente.use-case';
+import { AsignarSoftwareStockUseCase } from './application/use-cases/asignar-software-stock.use-case';
+import { RegistrarYAsignarSoftwareUseCase } from './application/use-cases/registrar-y-asignar-software.use-case';
 import { EquipoController } from './infrastructure/controllers/equipo.controller';
 import { GetEquipoOptionsUseCase } from './application/use-cases/get-equipo-options.use-case';
 import { GetEquipoEstadisticasUseCase } from './application/use-cases/get-equipo-estadisticas.use-case';
@@ -35,6 +37,8 @@ import { GetEquipoEstadisticasUseCase } from './application/use-cases/get-equipo
     RegistrarEInstalarComponenteUseCase,
     ReemplazarComponenteStockUseCase,
     RegistrarEReemplazarComponenteUseCase,
+    AsignarSoftwareStockUseCase,
+    RegistrarYAsignarSoftwareUseCase,
     {
       provide: EQUIPO_REPOSITORY,
       useClass: EquipoPrismaRepository,

@@ -113,3 +113,44 @@ export class EquipoInactivoParaComponentesException extends DomainException {
     );
   }
 }
+
+// El software no existe o no está activo (is_active = false o estado distinto
+// de "Activo"), por lo que no se puede asignar a un equipo (404).
+export class SoftwareNotFoundException extends DomainException {
+  constructor() {
+    super('El software no existe o no está activo', 404);
+  }
+}
+
+// El software activo ya consumió todos sus cupos (licencias_usadas >=
+// limite_equipos) (409).
+export class SoftwareSinLicenciasDisponiblesException extends DomainException {
+  constructor() {
+    super('El software no tiene licencias disponibles para asignar', 409);
+  }
+}
+
+// La licencia específica ya está asignada de forma activa a otro equipo (409).
+export class LicenciaEspecificaDuplicadaException extends DomainException {
+  constructor() {
+    super('La licencia específica ya está asignada a otro equipo', 409);
+  }
+}
+
+// El equipo existe pero está desactivado o retirado: no admite que se le
+// asigne software (409).
+export class EquipoInactivoParaSoftwareException extends DomainException {
+  constructor() {
+    super(
+      'El equipo está desactivado o retirado y no admite asignar software',
+      409,
+    );
+  }
+}
+
+// El software pertenece a otro cliente distinto del dueño del equipo (400).
+export class SoftwareNoPerteneceAClienteException extends DomainException {
+  constructor() {
+    super('El software seleccionado no pertenece al cliente del equipo', 400);
+  }
+}

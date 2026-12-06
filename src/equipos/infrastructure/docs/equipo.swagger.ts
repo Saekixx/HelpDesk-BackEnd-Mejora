@@ -6,7 +6,6 @@ import {
   ApiBody,
   ApiExtraModels,
   getSchemaPath,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { CreateEquipoHttpDto } from '../dtos/create-equipo-http.dto';
 import { AsignarEquipoHttpDto } from '../dtos/asignar-equipo-http.dto';
@@ -14,6 +13,8 @@ import { MontarComponenteStockHttpDto } from '../dtos/montar-componente-stock-ht
 import { RegistrarInstalarComponenteHttpDto } from '../dtos/registrar-instalar-componente-http.dto';
 import { ReemplazarComponenteStockHttpDto } from '../dtos/reemplazar-componente-stock-http.dto';
 import { RegistrarReemplazarComponenteHttpDto } from '../dtos/registrar-reemplazar-componente-http.dto';
+import { AsignarSoftwareStockHttpDto } from '../dtos/asignar-software-stock-http.dto';
+import { RegistrarAsignarSoftwareHttpDto } from '../dtos/registrar-asignar-software-http.dto';
 import { EquipoDetailResponseDto } from '../dtos/equipo-detail-response.dto';
 import { EquipoEstadisticasResponseDto } from '../dtos/equipo-estadisticas-response.dto';
 
@@ -867,6 +868,148 @@ const EQUIPO_OPTIONS_EJEMPLO = [
     estado: 'En_Almacen',
   },
 ];
+
+export function ApiAsignarSoftwareStockSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Asignar a un equipo una licencia de software en stock',
+      description:
+        'Asigna al equipo una licencia de un software ya registrado. En una sola transacción se reserva un cupo del software (licencias_usadas + 1, solo si está activo y con cupo) y se crea la asignación con la licencia específica, las observaciones y la fecha de vencimiento heredada de la caducidad del software. El equipo debe estar activo, el software debe pertenecer al mismo cliente del equipo y la licencia específica no puede estar asignada a otro equipo. Si falla algo no se escribe nada.',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID numérico del equipo al que se asigna el software',
+      example: 1,
+    }),
+    ApiBody({
+      type: AsignarSoftwareStockHttpDto,
+      examples: {
+        completo: {
+          summary: 'Con observaciones',
+          value: {
+            id_software: 7,
+            licencia_especifica: 'XXXXX-YYYYY-ZZZZZ-AAAAA-BBBBB',
+            observaciones: 'Licencia asignada para el área de contabilidad',
+          },
+        },
+        minimo: {
+          summary: 'Solo campos obligatorios',
+          value: {
+            id_software: 7,
+            licencia_especifica: 'XXXXX-YYYYY-ZZZZZ-AAAAA-BBBBB',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.CREATED,
+      description: 'Software asignado exitosamente.',
+      schema: {
+        example: { message: 'Software asignado exitosamente', data: null },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description:
+        'Datos de entrada inválidos (ID de software o licencia no válidos, textos demasiado largos, propiedades no permitidas), ID de equipo no numérico o software de otro cliente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.UNAUTHORIZED,
+      description: 'Token inválido, expirado o ausente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'El rol del usuario no tiene permiso (solo ADMINISTRADOR, SOPORTE_TECNICO o SOPORTE_INSITU).',
+    }),
+    ApiResponse({
+      status: HttpStatus.NOT_FOUND,
+      description:
+        'El equipo no existe, o el software no existe o no está activo.',
+    }),
+    ApiResponse({
+      status: HttpStatus.CONFLICT,
+      description:
+        'El equipo está desactivado o retirado, el software no tiene licencias disponibles o la licencia específica ya está asignada a otro equipo.',
+    }),
+  );
+}
+
+export function ApiRegistrarYAsignarSoftwareSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Registrar un software nuevo y asignarlo a un equipo',
+      description:
+        'Crea un software nuevo (licencia individual: límite 1 y ya consumida, estado Activo, con el cliente y la sucursal del equipo) y lo asigna al equipo en una sola transacción; si algo falla no queda ni el software ni la asignación. La contraseña, si se envía, se cifra antes de guardarse. El equipo debe estar activo y la licencia específica no puede estar asignada a otro equipo.',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID numérico del equipo al que se asigna el software',
+      example: 1,
+    }),
+    ApiBody({
+      type: RegistrarAsignarSoftwareHttpDto,
+      examples: {
+        completo: {
+          summary: 'Con todos los campos',
+          value: {
+            nombre_software: 'Microsoft Office 2021 Professional',
+            proveedor: 'Tecnoglobal S.A.C.',
+            licencia_especifica: 'XXXXX-YYYYY-ZZZZZ-AAAAA-BBBBB',
+            correo_asociado: 'soporte@acme.com',
+            password_enc: 'P@ssw0rd-Licencia',
+            url_factura: 'https://facturas.acme.com/fac-001.pdf',
+            fecha_instalacion: '2026-11-17',
+            fecha_vencimiento: '2027-11-17',
+            observaciones: 'Licencia adquirida para el equipo de contabilidad',
+          },
+        },
+        minimo: {
+          summary: 'Solo campos obligatorios',
+          value: {
+            nombre_software: 'Adobe Acrobat Pro',
+            proveedor: 'Tecnoglobal S.A.C.',
+            licencia_especifica: 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE',
+            fecha_instalacion: '2026-11-17',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.CREATED,
+      description: 'Software registrado y asignado exitosamente.',
+      schema: {
+        example: {
+          message: 'Software registrado y asignado exitosamente',
+          data: null,
+        },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description:
+        'Datos de entrada inválidos (campos obligatorios ausentes, correo no válido, fechas no válidas, textos demasiado largos, contraseña de más de 64 caracteres, propiedades no permitidas) o ID de equipo no numérico.',
+    }),
+    ApiResponse({
+      status: HttpStatus.UNAUTHORIZED,
+      description: 'Token inválido, expirado o ausente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'El rol del usuario no tiene permiso (solo ADMINISTRADOR, SOPORTE_TECNICO o SOPORTE_INSITU).',
+    }),
+    ApiResponse({
+      status: HttpStatus.NOT_FOUND,
+      description: 'El equipo no existe.',
+    }),
+    ApiResponse({
+      status: HttpStatus.CONFLICT,
+      description:
+        'El equipo está desactivado o retirado, o la licencia específica ya está asignada a otro equipo.',
+    }),
+  );
+}
 
 export function ApiGetEquipoOptionsSwagger() {
   return applyDecorators(

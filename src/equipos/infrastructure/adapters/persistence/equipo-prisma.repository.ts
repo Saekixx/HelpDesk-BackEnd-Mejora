@@ -18,18 +18,23 @@ import { EstadoEquipo } from '@/equipos/domain/enums/estado-equipo.enum';
 import { CreateEquipoData } from '@/equipos/domain/dto/create-equipo-data.dto';
 import { RegistrarInstalarComponenteData } from '@/equipos/domain/dto/registrar-instalar-componente-data.dto';
 import { RegistrarEReemplazarComponenteData } from '@/equipos/domain/dto/registrar-reemplazar-componente-data.dto';
+import { AsignarSoftwareStockData } from '@/equipos/domain/dto/asignar-software-stock-data.dto';
+import { RegistrarYAsignarSoftwareData } from '@/equipos/domain/dto/registrar-asignar-software-data.dto';
 import { EstadoHardware } from '@/hardware/domain/enums/estado-hardware.enum';
 import {
   ComponenteHardwareNotFoundException,
   ComponenteNoDisponibleException,
   ComponenteNoInstaladoException,
   EquipoNotFoundException,
+  LicenciaEspecificaDuplicadaException,
   NumeroSerieComponenteDuplicadoException,
+  SoftwareNotFoundException,
+  SoftwareSinLicenciasDisponiblesException,
   TecnicoResponsableNoDisponibleException,
   TrabajadorEquipoNoDisponibleException,
 } from '@/equipos/domain/exceptions/equipo.exceptions';
 import { EquipoMapper } from './mappers/equipo.mapper';
-import { Prisma } from '@prisma/client';
+import { Prisma, software_estado, tipo_licencia_enum } from '@prisma/client';
 
 const INCLUDE_RESUMEN = {
   clientes: { select: { id_cliente: true, nombre_principal: true } },
@@ -419,6 +424,104 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
     }
   }
 
+  async findSoftwareClienteById(
+    idSoftware: number,
+  ): Promise<{ id_cliente: number | null } | null> {
+    return this.prisma.software.findUnique({
+      where: { id_software: idSoftware },
+      select: { id_cliente: true },
+    });
+  }
+
+  // Asigna una licencia en stock al equipo. Todo ocurre en una transacción: si
+  // falla la creación de la asignación (p. ej. el equipo se borra a mitad de
+  // camino) el contador licencias_usadas no queda incrementado.
+  async asignarSoftwareStock(
+    idEquipo: number,
+    data: AsignarSoftwareStockData,
+  ): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.asegurarEquipoExiste(tx, idEquipo);
+        await this.reservarCupoSoftware(tx, data.idSoftware);
+        await this.asegurarLicenciaNoDuplicada(tx, data.licenciaEspecifica);
+
+        const software = await tx.software.findUnique({
+          where: { id_software: data.idSoftware },
+          select: { fecha_caducidad: true },
+        });
+        if (!software) throw new SoftwareNotFoundException();
+
+        await tx.software_equipos.create({
+          data: {
+            id_software: data.idSoftware,
+            id_equipo: idEquipo,
+            licencia_especifica: data.licenciaEspecifica,
+            fecha_instalacion: new Date(),
+            fecha_vencimiento: software.fecha_caducidad,
+            observaciones: data.observaciones ?? null,
+            is_active: true,
+          },
+        });
+      });
+    } catch (error) {
+      throw this.translateSoftwareError(error);
+    }
+  }
+
+  // Registra un software nuevo (licencia individual: cupo 1, ya consumido) y
+  // lo asigna al equipo. Hereda cliente y sucursal del equipo. Todo ocurre en
+  // una transacción: si falla la asignación no queda el software huérfano.
+  async registrarYAsignarSoftware(
+    idEquipo: number,
+    data: RegistrarYAsignarSoftwareData,
+  ): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const equipo = await tx.equipos.findUnique({
+          where: { id_equipo: idEquipo },
+          select: { id_cliente: true, id_sucursal: true },
+        });
+        if (!equipo) throw new EquipoNotFoundException();
+
+        await this.asegurarLicenciaNoDuplicada(tx, data.licenciaEspecifica);
+
+        const software = await tx.software.create({
+          data: {
+            id_cliente: equipo.id_cliente,
+            id_sucursal: equipo.id_sucursal,
+            nombre_software: data.nombreSoftware,
+            proveedor: data.proveedor,
+            tipo_licencia: tipo_licencia_enum.Monousuario_OEM,
+            limite_equipos: 1,
+            licencias_usadas: 1,
+            url_factura: data.urlFactura ?? null,
+            fecha_caducidad: data.fechaVencimiento ?? null,
+            estado: software_estado.Activo,
+            is_active: true,
+          },
+          select: { id_software: true },
+        });
+
+        await tx.software_equipos.create({
+          data: {
+            id_software: software.id_software,
+            id_equipo: idEquipo,
+            licencia_especifica: data.licenciaEspecifica,
+            correo_asociado: data.correoAsociado ?? null,
+            password_enc: data.passwordEnc ?? null,
+            fecha_instalacion: data.fechaInstalacion,
+            fecha_vencimiento: data.fechaVencimiento ?? null,
+            observaciones: data.observaciones ?? null,
+            is_active: true,
+          },
+        });
+      });
+    } catch (error) {
+      throw this.translateSoftwareError(error);
+    }
+  }
+
   private async asegurarEquipoExiste(
     tx: Prisma.TransactionClient,
     idEquipo: number,
@@ -574,6 +677,67 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
           return new ComponenteHardwareNotFoundException();
         }
       }
+    }
+    return error;
+  }
+
+  // Reserva un cupo del software con una sola escritura condicional: solo suma
+  // si sigue activo (is_active y estado "Activo") y con cupo
+  // (licencias_usadas < limite_equipos), así dos asignaciones simultáneas no
+  // pueden sobrepasar el límite. Si no se reservó se distingue el motivo: el
+  // software no existe/no está activo (404) o está activo pero sin cupo (409).
+  // Debe llamarse dentro de una transacción.
+  private async reservarCupoSoftware(
+    tx: Prisma.TransactionClient,
+    idSoftware: number,
+  ): Promise<void> {
+    const activo = {
+      id_software: idSoftware,
+      is_active: true,
+      estado: software_estado.Activo,
+    } satisfies Prisma.softwareWhereInput;
+
+    const { count } = await tx.software.updateMany({
+      where: {
+        ...activo,
+        licencias_usadas: { lt: tx.software.fields.limite_equipos },
+      },
+      data: { licencias_usadas: { increment: 1 }, updated_at: new Date() },
+    });
+    if (count > 0) return;
+
+    const existeActivo = await tx.software.count({ where: activo });
+    throw existeActivo
+      ? new SoftwareSinLicenciasDisponiblesException()
+      : new SoftwareNotFoundException();
+  }
+
+  // Una licencia específica (clave) no puede estar asignada de forma activa a
+  // más de un equipo. software_equipos no tiene índice único sobre
+  // licencia_especifica, por eso se valida aquí. Debe llamarse dentro de una
+  // transacción.
+  private async asegurarLicenciaNoDuplicada(
+    tx: Prisma.TransactionClient,
+    licenciaEspecifica: string,
+  ): Promise<void> {
+    const duplicada = await tx.software_equipos.count({
+      where: { licencia_especifica: licenciaEspecifica, is_active: true },
+    });
+    if (duplicada > 0) throw new LicenciaEspecificaDuplicadaException();
+  }
+
+  // Traduce los errores de Prisma de la asignación de software. Las
+  // operaciones usan create/updateMany/count, así que P2025 no se produce; un
+  // borrado concurrente del equipo o del software llega como P2003 y se
+  // distingue por el nombre de la FK (fk_se_equipos, fk_se_software).
+  private translateSoftwareError(error: unknown): unknown {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2003'
+    ) {
+      const fk = String(error.meta?.field_name ?? '');
+      if (fk.includes('fk_se_equipos')) return new EquipoNotFoundException();
+      if (fk.includes('fk_se_software')) return new SoftwareNotFoundException();
     }
     return error;
   }
