@@ -22,6 +22,8 @@ import { ReemplazarComponenteStockUseCase } from '@/equipos/application/use-case
 import { RegistrarEReemplazarComponenteUseCase } from '@/equipos/application/use-cases/registrar-e-reemplazar-componente.use-case';
 import { AsignarSoftwareStockUseCase } from '@/equipos/application/use-cases/asignar-software-stock.use-case';
 import { RegistrarYAsignarSoftwareUseCase } from '@/equipos/application/use-cases/registrar-y-asignar-software.use-case';
+import { ReemplazarSoftwareStockUseCase } from '@/equipos/application/use-cases/reemplazar-software-stock.use-case';
+import { RegistrarYReemplazarSoftwareUseCase } from '@/equipos/application/use-cases/registrar-y-reemplazar-software.use-case';
 import { GetEquiposQueryDto } from '../dtos/get-equipos-query.dto';
 import { GetEquipoOptionsQueryDto } from '../dtos/get-equipo-options-query.dto';
 import { CreateEquipoHttpDto } from '../dtos/create-equipo-http.dto';
@@ -32,6 +34,8 @@ import { ReemplazarComponenteStockHttpDto } from '../dtos/reemplazar-componente-
 import { RegistrarReemplazarComponenteHttpDto } from '../dtos/registrar-reemplazar-componente-http.dto';
 import { AsignarSoftwareStockHttpDto } from '../dtos/asignar-software-stock-http.dto';
 import { RegistrarAsignarSoftwareHttpDto } from '../dtos/registrar-asignar-software-http.dto';
+import { ReemplazarSoftwareStockHttpDto } from '../dtos/reemplazar-software-stock-http.dto';
+import { RegistrarReemplazarSoftwareHttpDto } from '../dtos/registrar-reemplazar-software-http.dto';
 import {
   JwtAuthGuard,
   JwtPayload,
@@ -53,6 +57,8 @@ import {
   ApiRegistrarEReemplazarComponenteSwagger,
   ApiAsignarSoftwareStockSwagger,
   ApiRegistrarYAsignarSoftwareSwagger,
+  ApiReemplazarSoftwareStockSwagger,
+  ApiRegistrarYReemplazarSoftwareSwagger,
   ApiGetEquipoOptionsSwagger,
   ApiGetEquipoEstadisticasSwagger,
 } from '../docs/equipo.swagger';
@@ -79,6 +85,8 @@ export class EquipoController {
     private readonly registrarEReemplazarComponenteUseCase: RegistrarEReemplazarComponenteUseCase,
     private readonly asignarSoftwareStockUseCase: AsignarSoftwareStockUseCase,
     private readonly registrarYAsignarSoftwareUseCase: RegistrarYAsignarSoftwareUseCase,
+    private readonly reemplazarSoftwareStockUseCase: ReemplazarSoftwareStockUseCase,
+    private readonly registrarYReemplazarSoftwareUseCase: RegistrarYReemplazarSoftwareUseCase,
   ) {}
 
   @Get()
@@ -257,6 +265,48 @@ export class EquipoController {
     await this.registrarYAsignarSoftwareUseCase.execute(id, dto, user.sub);
     return {
       message: 'Software registrado y asignado exitosamente',
+      data: null,
+    };
+  }
+
+  // El técnico responsable es el usuario autenticado que realiza el reemplazo
+  // (no se acepta en el body). `idSoftwareEquipos` es la asignación de
+  // software_equipos (la licencia instalada) que sale del equipo.
+  @Post(':id/software/:idSoftwareEquipos/reemplazar-stock')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiReemplazarSoftwareStockSwagger()
+  async reemplazarSoftwareStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idSoftwareEquipos', ParseIntPipe) idSoftwareEquipos: number,
+    @Body() dto: ReemplazarSoftwareStockHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.reemplazarSoftwareStockUseCase.execute(
+      id,
+      idSoftwareEquipos,
+      dto,
+      user.sub,
+    );
+    return { message: 'Licencia reemplazada exitosamente', data: null };
+  }
+
+  @Post(':id/software/:idSoftwareEquipos/registrar-reemplazar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiRegistrarYReemplazarSoftwareSwagger()
+  async registrarYReemplazarSoftware(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idSoftwareEquipos', ParseIntPipe) idSoftwareEquipos: number,
+    @Body() dto: RegistrarReemplazarSoftwareHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.registrarYReemplazarSoftwareUseCase.execute(
+      id,
+      idSoftwareEquipos,
+      dto,
+      user.sub,
+    );
+    return {
+      message: 'Software registrado y licencia reemplazada exitosamente',
       data: null,
     };
   }

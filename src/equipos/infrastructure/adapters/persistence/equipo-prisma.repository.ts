@@ -437,6 +437,20 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
     });
   }
 
+  async findSoftwareEquipoById(
+    idSoftwareEquipos: number,
+  ): Promise<{ id_equipo: number; is_active: boolean } | null> {
+    const asignacion = await this.prisma.software_equipos.findUnique({
+      where: { id_software_equipos: idSoftwareEquipos },
+      select: { id_equipo: true, is_active: true },
+    });
+    if (!asignacion) return null;
+    return {
+      id_equipo: asignacion.id_equipo,
+      is_active: asignacion.is_active ?? false,
+    };
+  }
+
   // Asigna una licencia en stock al equipo. Todo ocurre en una transacción: si
   // falla la creación de la asignación (p. ej. el equipo se borra a mitad de
   // camino) el contador licencias_usadas no queda incrementado.
@@ -556,7 +570,7 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
             id_software: data.idSoftware,
             id_equipo: idEquipo,
             licencia_especifica: data.licenciaEspecifica,
-            fecha_instalacion: new Date(),
+            fecha_instalacion: data.fechaInstalacion,
             fecha_vencimiento: software.fecha_caducidad,
             observaciones: data.motivoCambio,
             is_active: true,
@@ -602,7 +616,7 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
             proveedor: data.proveedor,
             limite_equipos: 1,
             licencias_usadas: 1,
-            fecha_caducidad: data.fechaVencimiento,
+            fecha_caducidad: data.fechaVencimiento ?? null,
             estado: software_estado.Activo,
             is_active: true,
           },
@@ -614,10 +628,10 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
             id_software: software.id_software,
             id_equipo: idEquipo,
             licencia_especifica: data.licenciaEspecifica,
-            correo_asociado: data.correoAsociado,
-            password_enc: data.passwordEnc,
+            correo_asociado: data.correoAsociado ?? null,
+            password_enc: data.passwordEnc ?? null,
             fecha_instalacion: data.fechaInstalacion,
-            fecha_vencimiento: data.fechaVencimiento,
+            fecha_vencimiento: data.fechaVencimiento ?? null,
             observaciones: data.motivoCambio,
             is_active: true,
           },

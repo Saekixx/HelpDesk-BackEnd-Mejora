@@ -233,6 +233,16 @@ export interface EquipoRepositoryPort {
     data: RegistrarYAsignarSoftwareData,
   ): Promise<void>;
 
+  // Devuelve el equipo al que pertenece una asignación de software
+  // (software_equipos) y si sigue activa, o null si la asignación no existe.
+  // Solo lectura: lo usan los casos de uso de reemplazo para validar que la
+  // licencia saliente pertenece al equipo antes de delegar; la escritura
+  // condicional que la retira es atómica y la hace el repositorio dentro de
+  // la transacción.
+  findSoftwareEquipoById(
+    idSoftwareEquipos: number,
+  ): Promise<{ id_equipo: number; is_active: boolean } | null>;
+
   // Reemplaza una licencia instalada en el equipo por otra de un software que
   // está en stock
   // (POST /equipos/:id/software/:idSoftwareEquipos/reemplazar-stock). En una
@@ -247,7 +257,7 @@ export interface EquipoRepositoryPort {
   // - Se crea la nueva asignación en software_equipos con la licencia
   //   específica, el motivo del cambio como observaciones, la fecha de
   //   vencimiento heredada de fecha_caducidad del software y la fecha de
-  //   instalación actual.
+  //   instalación informada.
   // Si algo falla no se escribe nada: la licencia saliente sigue activa.
   // Lanza:
   // - EquipoNotFoundException: el equipo no existe.

@@ -15,6 +15,8 @@ import { ReemplazarComponenteStockHttpDto } from '../dtos/reemplazar-componente-
 import { RegistrarReemplazarComponenteHttpDto } from '../dtos/registrar-reemplazar-componente-http.dto';
 import { AsignarSoftwareStockHttpDto } from '../dtos/asignar-software-stock-http.dto';
 import { RegistrarAsignarSoftwareHttpDto } from '../dtos/registrar-asignar-software-http.dto';
+import { ReemplazarSoftwareStockHttpDto } from '../dtos/reemplazar-software-stock-http.dto';
+import { RegistrarReemplazarSoftwareHttpDto } from '../dtos/registrar-reemplazar-software-http.dto';
 import { EquipoDetailResponseDto } from '../dtos/equipo-detail-response.dto';
 import { EquipoEstadisticasResponseDto } from '../dtos/equipo-estadisticas-response.dto';
 
@@ -1002,6 +1004,157 @@ export function ApiRegistrarYAsignarSoftwareSwagger() {
     ApiResponse({
       status: HttpStatus.NOT_FOUND,
       description: 'El equipo no existe.',
+    }),
+    ApiResponse({
+      status: HttpStatus.CONFLICT,
+      description:
+        'El equipo está desactivado o retirado, o la licencia específica ya está asignada a otro equipo.',
+    }),
+  );
+}
+
+const PARAM_ID_EQUIPO_SOFTWARE = {
+  name: 'id',
+  description:
+    'ID numérico del equipo donde se hace el reemplazo de la licencia',
+  example: 1,
+};
+
+const PARAM_ID_SOFTWARE_EQUIPOS = {
+  name: 'idSoftwareEquipos',
+  description:
+    'ID de la asignación de software (`id_software_equipos`) instalada actualmente en el equipo, que será retirada',
+  example: 12,
+};
+
+export function ApiReemplazarSoftwareStockSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Reemplazar una licencia de un equipo con una de stock',
+      description:
+        'Retira la licencia instalada en el equipo y la reemplaza por otra de un software ya registrado. En una sola transacción: la asignación saliente se desactiva y se libera su cupo (licencias_usadas - 1); se reserva un cupo del software nuevo (solo si está activo y con cupo) y se crea la nueva asignación con la licencia específica, la fecha de instalación informada, el motivo del cambio como observaciones y el vencimiento heredado de la caducidad del software. El equipo debe estar activo, la licencia saliente debe seguir activa y estar instalada en ese equipo, el software nuevo debe pertenecer al mismo cliente del equipo (o ser compartido) y la licencia específica no puede estar asignada a otro equipo. Si algo falla no se aplica ningún cambio y la licencia saliente sigue activa.',
+    }),
+    ApiParam(PARAM_ID_EQUIPO_SOFTWARE),
+    ApiParam(PARAM_ID_SOFTWARE_EQUIPOS),
+    ApiBody({
+      type: ReemplazarSoftwareStockHttpDto,
+      examples: {
+        completo: {
+          summary: 'Reemplazo con una licencia de stock',
+          value: {
+            id_software: 7,
+            licencia_especifica: 'XXXXX-YYYYY-ZZZZZ-AAAAA-BBBBB',
+            fecha_instalacion: '2026-11-17',
+            motivo_cambio: 'La licencia anterior venció y no fue renovada',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.CREATED,
+      description: 'Licencia reemplazada exitosamente.',
+      schema: {
+        example: { message: 'Licencia reemplazada exitosamente', data: null },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description:
+        'Datos de entrada inválidos (campos obligatorios ausentes, ID de software no entero, fecha no válida, textos demasiado largos, propiedades no permitidas), IDs de ruta no numéricos, licencia saliente instalada en otro equipo o software de otro cliente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.UNAUTHORIZED,
+      description: 'Token inválido, expirado o ausente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'El rol del usuario no tiene permiso (solo ADMINISTRADOR, SOPORTE_TECNICO o SOPORTE_INSITU).',
+    }),
+    ApiResponse({
+      status: HttpStatus.NOT_FOUND,
+      description:
+        'El equipo no existe, la licencia saliente no existe o ya no está activa, o el software nuevo no existe o no está activo.',
+    }),
+    ApiResponse({
+      status: HttpStatus.CONFLICT,
+      description:
+        'El equipo está desactivado o retirado, el software nuevo no tiene licencias disponibles o la licencia específica ya está asignada a otro equipo.',
+    }),
+  );
+}
+
+export function ApiRegistrarYReemplazarSoftwareSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary:
+        'Reemplazar una licencia de un equipo registrando un software nuevo',
+      description:
+        'Retira la licencia instalada en el equipo y registra en el mismo acto un software nuevo (licencia individual: límite 1 y ya consumida, estado Activo, con el cliente y la sucursal del equipo) con su asignación. En una sola transacción; si algo falla no queda ni el software nuevo ni cambios en la licencia saliente. La contraseña, si se envía, se cifra antes de guardarse; el correo asociado, la contraseña y la fecha de vencimiento son opcionales. El equipo debe estar activo, la licencia saliente debe seguir activa y estar instalada en ese equipo, y la licencia específica no puede estar asignada a otro equipo.',
+    }),
+    ApiParam(PARAM_ID_EQUIPO_SOFTWARE),
+    ApiParam(PARAM_ID_SOFTWARE_EQUIPOS),
+    ApiBody({
+      type: RegistrarReemplazarSoftwareHttpDto,
+      examples: {
+        completo: {
+          summary: 'Con todos los campos',
+          value: {
+            nombre_software: 'Microsoft Office 2021 Professional',
+            categoria: 'Ofimática',
+            tipo_licencia: 'Monousuario_OEM',
+            proveedor: 'Tecnoglobal S.A.C.',
+            licencia_especifica: 'XXXXX-YYYYY-ZZZZZ-AAAAA-BBBBB',
+            correo_asociado: 'soporte@acme.com',
+            password_enc: 'P@ssw0rd-Licencia',
+            fecha_instalacion: '2026-11-17',
+            fecha_vencimiento: '2027-11-17',
+            motivo_cambio:
+              'La licencia anterior venció y se adquirió una nueva',
+          },
+        },
+        minimo: {
+          summary: 'Solo campos obligatorios (licencia sin vencimiento)',
+          value: {
+            nombre_software: 'Adobe Acrobat Pro',
+            categoria: 'Productividad',
+            tipo_licencia: 'Pool_Limitado',
+            proveedor: 'Tecnoglobal S.A.C.',
+            licencia_especifica: 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE',
+            fecha_instalacion: '2026-11-17',
+            motivo_cambio: 'Cambio de versión por obsolescencia',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.CREATED,
+      description: 'Software registrado y licencia reemplazada exitosamente.',
+      schema: {
+        example: {
+          message: 'Software registrado y licencia reemplazada exitosamente',
+          data: null,
+        },
+      },
+    }),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description:
+        'Datos de entrada inválidos (campos obligatorios ausentes, tipo de licencia desconocido, correo no válido, fechas no válidas, textos demasiado largos, contraseña de más de 64 caracteres, propiedades no permitidas), IDs de ruta no numéricos o licencia saliente instalada en otro equipo.',
+    }),
+    ApiResponse({
+      status: HttpStatus.UNAUTHORIZED,
+      description: 'Token inválido, expirado o ausente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'El rol del usuario no tiene permiso (solo ADMINISTRADOR, SOPORTE_TECNICO o SOPORTE_INSITU).',
+    }),
+    ApiResponse({
+      status: HttpStatus.NOT_FOUND,
+      description:
+        'El equipo no existe o la licencia saliente no existe o ya no está activa.',
     }),
     ApiResponse({
       status: HttpStatus.CONFLICT,
