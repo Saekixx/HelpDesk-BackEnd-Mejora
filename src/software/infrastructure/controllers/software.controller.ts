@@ -1,7 +1,7 @@
 import { CreateSoftwareUseCase } from '@/software/application/use-cases/create-software.usecase';
 import { FindAllSoftwareUseCase } from '@/software/application/use-cases/find-all-software.usecase';
 import { FindByIdSoftwareUseCase } from '@/software/application/use-cases/find-by-id-software.usecase';
-import { GetSoftwareUseCase } from '@/software/application/use-cases/get-software.usecase';
+import { GetSoftwareUseCase } from '@/software/application/use-cases/get-software-options.usecase';
 import { ToggleSoftwareStatusUseCase } from '@/software/application/use-cases/toggle-software-status.usecase';
 import { UpdateSoftwareUseCase } from '@/software/application/use-cases/update-software.usecase';
 import { AssignEquipmentUseCase } from '@/software/application/use-cases/assign-equipment.usecase';
@@ -33,6 +33,7 @@ import { UpdateSoftwareRequestDto } from '../dtos/update-software.request.dto';
 import { FindAllSoftwareQueryDto } from '../dtos/find-all-software.query.dto';
 import { AssignSoftwareEquipmentDto } from '../../application/dtos/assign-software-equipment.dto';
 import { FindByIdSoftwareEquipoUseCase } from '@/software/application/use-cases/get-software-equipos.usecase';
+import { GetSoftwareOptionsQueryDto } from '../dtos/get-software.dto';
 
 @ApiSoftwareTag()
 @Controller('software')
@@ -63,8 +64,8 @@ export class SoftwareController {
 
   @Get('options')
   @ApiGetSoftwareOptionsSwagger()
-  async getSoftwareOptions() {
-    const data = await this.getSoftwareUseCase.execute();
+  async getSoftwareOptions(@Query() query: GetSoftwareOptionsQueryDto) {
+    const data = await this.getSoftwareUseCase.execute(query);
     return {
       message: 'Opciones de software obtenidas exitosamente',
       data,

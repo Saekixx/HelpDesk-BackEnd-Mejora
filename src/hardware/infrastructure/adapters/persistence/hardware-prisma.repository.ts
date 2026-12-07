@@ -252,34 +252,36 @@ export class HardwarePrismaRepository implements HardwareRepositoryPort {
   // solo las columnas necesarias y filtros opcionales por estado, tipo de
   // componente y equipo donde está instalado.
   async findOptions(
-    filters: GetHardwareOptionsQueryDto,
-  ): Promise<HardwareOptionResponseDto[]> {
-    const { estado, tipo_componente, id_equipo_actual } = filters;
+  filters: GetHardwareOptionsQueryDto,
+): Promise<HardwareOptionResponseDto[]> {
+  const { estado, tipo_componente, id_equipo_actual } = filters;
 
-    const entities = await this.prisma.hardware.findMany({
-      where: {
-        ...(estado && { estado }),
-        ...(tipo_componente && { tipo_componente }),
-        ...(id_equipo_actual !== undefined && { id_equipo_actual }),
-      },
-      select: {
-        id_hardware: true,
-        numero_serie: true,
-        marca_modelo: true,
-        tipo_componente: true,
-        estado: true,
-      },
-      orderBy: [{ marca_modelo: 'asc' }, { numero_serie: 'asc' }],
-    });
+  const entities = await this.prisma.hardware.findMany({
+    where: {
+      ...(estado && { estado }),
+      ...(tipo_componente && { tipo_componente }),
+      ...(id_equipo_actual !== undefined && { id_equipo_actual }),
+    },
+    select: {
+      id_hardware: true,
+      numero_serie: true,
+      marca_modelo: true,
+      tipo_componente: true,
+      estado: true,
+      id_equipo_actual: true,
+    },
+    orderBy: [{ marca_modelo: 'asc' }, { numero_serie: 'asc' }],
+  });
 
-    return entities.map((entity) => ({
-      id_hardware: entity.id_hardware,
-      numero_serie: entity.numero_serie,
-      marca_modelo: entity.marca_modelo,
-      tipo_componente: TipoComponente[entity.tipo_componente],
-      estado: EstadoHardware[entity.estado],
-    }));
-  }
+  return entities.map((entity) => ({
+    id_hardware: entity.id_hardware,
+    numero_serie: entity.numero_serie,
+    marca_modelo: entity.marca_modelo,
+    tipo_componente: TipoComponente[entity.tipo_componente],
+    estado: EstadoHardware[entity.estado],
+    id_equipo_actual: entity.id_equipo_actual,
+  }));
+}
 
   /**
    * Traduce los filtros del listado a una condición de Prisma.

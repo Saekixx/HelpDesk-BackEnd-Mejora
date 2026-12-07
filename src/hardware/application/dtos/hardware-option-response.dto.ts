@@ -6,8 +6,7 @@ export interface HardwareOptionResponseDto {
   id_hardware: number;
   numero_serie: string;
   marca_modelo: string;
-  // Clave del enum (ej. "MEMORIA_RAM")
   tipo_componente: TipoComponente;
-  // Clave del enum (ej. "DISPONIBLE")
   estado: EstadoHardware;
+  id_equipo_actual?: number | null;
 }

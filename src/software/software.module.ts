@@ -9,7 +9,7 @@ import { SoftwareEquipmentPrismaRepository } from './infrastructure/adapters/per
 import { CreateSoftwareUseCase } from './application/use-cases/create-software.usecase';
 import { FindAllSoftwareUseCase } from './application/use-cases/find-all-software.usecase';
 import { FindByIdSoftwareUseCase } from './application/use-cases/find-by-id-software.usecase';
-import { GetSoftwareUseCase } from './application/use-cases/get-software.usecase';
+import { GetSoftwareUseCase } from './application/use-cases/get-software-options.usecase';
 import { ToggleSoftwareStatusUseCase } from './application/use-cases/toggle-software-status.usecase';
 import { UpdateSoftwareUseCase } from './application/use-cases/update-software.usecase';
 
