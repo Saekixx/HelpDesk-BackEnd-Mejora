@@ -7,6 +7,10 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { CreateCitaDto } from '../dto/create-cita.dto';
+import { EnCaminoCitaDto } from '../dto/en-camino-cita.dto';
+import { ReprogramarCitaDto } from '../dto/reprogramar-cita.dto';
+import { CompletarCitaDto } from '../dto/completar-cita.dto';
+import { CancelarCitaDto } from '../dto/cancelar-cita.dto';
 
 export function ApiGetCitasSwagger() {
   return applyDecorators(
@@ -47,6 +51,18 @@ export function ApiGetCitasSwagger() {
       required: false,
       type: Number,
       description: 'Filtrar por ID de la sucursal',
+    }),
+    ApiQuery({
+      name: 'soporte_tecnico',
+      required: false,
+      type: Number,
+      description: 'Filtrar por ID del usuario de soporte técnico (remoto)',
+    }),
+    ApiQuery({
+      name: 'soporte_insitu',
+      required: false,
+      type: Number,
+      description: 'Filtrar por ID del técnico de soporte insitu',
     }),
     ApiQuery({
       name: 'estado',
@@ -129,6 +145,122 @@ export function ApiCreateCitaAndDerivateTicketSwagger() {
     ApiResponse({
       status: 404,
       description: 'Ticket no encontrado.',
+    }),
+  );
+}
+
+export function ApiPonerEnCaminoCitaSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Marcar cita de soporte como En_Camino',
+      description:
+        'Cambia el estado de la cita a En_Camino e inicia la trazabilidad del traslado.',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID único de la cita de soporte',
+      type: Number,
+      example: 1,
+    }),
+    ApiBody({ type: EnCaminoCitaDto, required: false }),
+    ApiResponse({
+      status: 200,
+      description: 'Cita marcada como En_Camino exitosamente.',
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'Transición de estado no permitida.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Cita de soporte no encontrada.',
+    }),
+  );
+}
+
+export function ApiReprogramarCitaSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Reprogramar cita de soporte',
+      description:
+        'Actualiza fecha, hora y motivo de reprogramación (o ajuste de horario) y cambia el estado a Reprogramada.',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID único de la cita de soporte',
+      type: Number,
+      example: 1,
+    }),
+    ApiBody({ type: ReprogramarCitaDto }),
+    ApiResponse({
+      status: 200,
+      description: 'Cita reprogramada exitosamente.',
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'Datos inválidos o transición no permitida.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Cita de soporte no encontrada.',
+    }),
+  );
+}
+
+export function ApiCompletarCitaSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Completar cita de soporte',
+      description:
+        'Registra las observaciones del diagnóstico físico y cambia el estado de la cita a Completada.',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID único de la cita de soporte',
+      type: Number,
+      example: 1,
+    }),
+    ApiBody({ type: CompletarCitaDto }),
+    ApiResponse({
+      status: 200,
+      description: 'Cita completada exitosamente.',
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'Observaciones faltantes o transición no permitida.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Cita de soporte no encontrada.',
+    }),
+  );
+}
+
+export function ApiCancelarCitaSwagger() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Cancelar cita de soporte',
+      description:
+        'Registra el motivo de cancelación y cambia el estado de la cita a Cancelada.',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'ID único de la cita de soporte',
+      type: Number,
+      example: 1,
+    }),
+    ApiBody({ type: CancelarCitaDto }),
+    ApiResponse({
+      status: 200,
+      description: 'Cita cancelada exitosamente.',
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'Motivo faltante o transición no permitida.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Cita de soporte no encontrada.',
     }),
   );
 }

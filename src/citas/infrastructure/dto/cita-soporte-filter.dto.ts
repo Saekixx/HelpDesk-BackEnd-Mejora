@@ -39,6 +39,26 @@ export class CitaSoporteFilterDto {
   id_sucursal?: number;
 
   @ApiPropertyOptional({
+    description: 'ID del usuario de soporte técnico (remoto) para filtrar citas',
+    example: 2,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  soporte_tecnico?: number;
+
+  @ApiPropertyOptional({
+    description: 'ID del técnico de soporte insitu para filtrar citas',
+    example: 3,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  soporte_insitu?: number;
+
+  @ApiPropertyOptional({
     description: 'Estado de la cita de soporte',
     enum: ['Pendiente', 'En_Camino', 'Completada', 'Cancelada', 'Reprogramada'],
     example: 'Pendiente',

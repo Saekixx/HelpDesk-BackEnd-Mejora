@@ -78,7 +78,7 @@ export class PrismaCitaSoporteRepository implements CitaSoporteRepositoryPort {
     return CitaSoporteMapper.toDomain(record); // Si hay cita, retornamos la entidad de dominio correspondiente
   }
 
-  async findAllWithFilters(
+async findAllWithFilters(
     filters: CitaSoporteFilterCriteria,
   ): Promise<PaginatedCitasResult> {
     const page = filters.page && filters.page > 0 ? filters.page : 1;
@@ -86,9 +86,19 @@ export class PrismaCitaSoporteRepository implements CitaSoporteRepositoryPort {
     const skip = (page - 1) * limit;
 
     const where: Prisma.citas_soporteWhereInput = {};
+    const andConditions: Prisma.citas_soporteWhereInput[] = [];
+    const ticketsWhere: Prisma.ticketsWhereInput = {};
 
     if (filters.id_sucursal !== undefined) {
       where.id_sucursal = Number(filters.id_sucursal);
+    }
+
+    if (filters.soporte_insitu !== undefined) {
+      where.id_tecnico = Number(filters.soporte_insitu);
+    }
+
+    if (filters.soporte_tecnico !== undefined) {
+      ticketsWhere.id_soporte = Number(filters.soporte_tecnico);
     }
 
     if (filters.estado !== undefined) {
@@ -113,31 +123,41 @@ export class PrismaCitaSoporteRepository implements CitaSoporteRepositoryPort {
       };
     }
 
+    if (Object.keys(ticketsWhere).length > 0) {
+      andConditions.push({ tickets: ticketsWhere });
+    }
+
     if (filters.search && filters.search.trim().length > 0) {
       const term = filters.search.trim();
       const numericId = Number(term);
       const isNumeric = !Number.isNaN(numericId) && Number.isInteger(numericId);
 
-      where.OR = [
-        ...(isNumeric ? [{ id_cita: numericId }] : []),
-        {
-          usuarios: {
-            OR: [
-              { nombre: { contains: term } },
-              { apellido: { contains: term } },
-            ],
+      andConditions.push({
+        OR: [
+          ...(isNumeric ? [{ id_cita: numericId }] : []),
+          {
+            usuarios: {
+              OR: [
+                { nombre: { contains: term } },
+                { apellido: { contains: term } },
+              ],
+            },
           },
-        },
-        {
-          tickets: {
-            equipos: {
-              clientes: {
-                nombre_principal: { contains: term },
+          {
+            tickets: {
+              equipos: {
+                clientes: {
+                  nombre_principal: { contains: term },
+                },
               },
             },
           },
-        },
-      ];
+        ],
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const [records, total] = await Promise.all([

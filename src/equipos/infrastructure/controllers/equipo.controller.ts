@@ -90,7 +90,7 @@ export class EquipoController {
   ) {}
 
   @Get()
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiFindAllEquiposSwagger()
   async findAll(@Query() query: GetEquiposQueryDto) {
     const { data, ...meta } = await this.getEquiposUseCase.execute(query);
@@ -103,7 +103,7 @@ export class EquipoController {
   // Debe declararse antes de `@Get(':id')`; si no, "options" se interpretaría
   // como un id.
   @Get('options')
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiGetEquipoOptionsSwagger()
   async getEquipoOptions(@Query() query: GetEquipoOptionsQueryDto) {
     const data = await this.getEquipoOptionsUseCase.execute(query);
@@ -113,7 +113,7 @@ export class EquipoController {
   // Debe declararse antes de `@Get(':id')`; si no, "estadisticas" se
   // interpretaría como un id y `ParseIntPipe` respondería 400.
   @Get('estadisticas')
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiGetEquipoEstadisticasSwagger()
   async getEstadisticas() {
     const data = await this.getEquipoEstadisticasUseCase.execute();
@@ -124,7 +124,7 @@ export class EquipoController {
   }
 
   @Get(':id')
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiFindEquipoByIdSwagger()
   async findOne(
     @Param('id', ParseIntPipe) id: number,
