@@ -53,7 +53,7 @@ export class CitasSoporteController {
   ) {}
 
   @Get()
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiGetCitasSwagger()
   async findAll(@Query() query: CitaSoporteFilterDto) {
     const {
@@ -89,7 +89,7 @@ export class CitasSoporteController {
   }
 
   @Get(':id')
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiGetCitaDetalleSwagger()
   async findOne(@Param('id', ParseIntPipe) id: number) {
     const data = await this.findByCitaDetalleUseCase.execute(id);
