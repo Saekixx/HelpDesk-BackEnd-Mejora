@@ -53,6 +53,12 @@ export function ApiGetCitasSwagger() {
       description: 'Filtrar por ID de la sucursal',
     }),
     ApiQuery({
+      name: 'cliente_trabajador',
+      required: false,
+      type: Number,
+      description: 'Filtrar por ID del usuario trabajador/cliente',
+    }),
+    ApiQuery({
       name: 'soporte_tecnico',
       required: false,
       type: Number,

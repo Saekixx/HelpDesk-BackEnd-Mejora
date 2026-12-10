@@ -101,6 +101,10 @@ async findAllWithFilters(
       ticketsWhere.id_soporte = Number(filters.soporte_tecnico);
     }
 
+    if (filters.cliente_trabajador !== undefined) {
+      ticketsWhere.id_trabajador = Number(filters.cliente_trabajador);
+    }
+
     if (filters.estado !== undefined) {
       where.estado = filters.estado as unknown as citas_soporte_estado;
     }

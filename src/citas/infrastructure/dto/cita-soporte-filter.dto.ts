@@ -39,6 +39,16 @@ export class CitaSoporteFilterDto {
   id_sucursal?: number;
 
   @ApiPropertyOptional({
+    description: 'ID del usuario trabajador/cliente para filtrar citas',
+    example: 6,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  cliente_trabajador?: number;
+
+  @ApiPropertyOptional({
     description: 'ID del usuario de soporte técnico (remoto) para filtrar citas',
     example: 2,
   })
