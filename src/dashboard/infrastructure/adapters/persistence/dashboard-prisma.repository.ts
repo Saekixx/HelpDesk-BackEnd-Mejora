@@ -1,10 +1,36 @@
 // src/dashboard/infrastructure/adapters/persistence/dashboard-prisma.repository.ts
 import { Injectable } from '@nestjs/common';
+import { citas_soporte_estado, tickets_estado } from '@prisma/client';
 import { PrismaService } from '@/common/infrastructure/prisma/prisma.service';
 import { DashboardRepositoryPort } from '../../../domain/ports/dashboard.repository.port';
 import { DashboardFilterCriteria } from '../../../domain/criteria/dashboard-filter.criteria';
 import { AdminDashboardMetrics } from '../../../domain/entities/admin-dashboard-metrics.entity';
+import {
+  SoporteColaTicketItem,
+  SoporteDerivacionInSituItem,
+  SoporteFlujoSemanal,
+  SoporteRemotoKpis,
+} from '../../../domain/entities/soporte-remoto-dashboard.entity';
 import { DashboardMapper } from './mappers/dashboard.mapper';
+import { addDays, startOfDay, startOfWeek } from './helpers/dashboard-date.helpers';
+
+// Tickets que el técnico remoto tiene "en sus manos": excluye Pendiente (sin asignar),
+// Derivado_InSitu (en manos de InSitu) y Cerrado.
+const ESTADOS_TICKET_ABIERTO: tickets_estado[] = [
+  tickets_estado.Asignado,
+  tickets_estado.En_Progreso,
+  tickets_estado.Reabierto,
+  tickets_estado.En_Espera_Repuesto,
+];
+
+// Citas InSitu aún vigentes (no finalizadas ni canceladas)
+const ESTADOS_CITA_VIGENTE: citas_soporte_estado[] = [
+  citas_soporte_estado.Pendiente,
+  citas_soporte_estado.En_Camino,
+  citas_soporte_estado.Reprogramada,
+];
+
+const MAX_DERIVACIONES_INSITU = 20;
 
 @Injectable()
 export class DashboardPrismaRepository implements DashboardRepositoryPort {
@@ -199,6 +225,117 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
         historial: historialSemanal,
       },
       alertasLicencias,
+    });
+  }
+
+  async getSoporteRemotoKpis(idSoporte: number): Promise<SoporteRemotoKpis> {
+    const inicioSemana = startOfWeek(new Date());
+
+    const [ticketsAbiertos, enEspera, derivadosEstaSemana] = await Promise.all([
+      this.prisma.tickets.count({
+        where: { id_soporte: idSoporte, estado: { in: ESTADOS_TICKET_ABIERTO } },
+      }),
+      this.prisma.tickets.count({
+        where: { id_soporte: idSoporte, estado: tickets_estado.En_Espera_Repuesto },
+      }),
+      // La derivación conserva el id_soporte remoto: se cuenta por citas creadas esta semana
+      this.prisma.tickets.count({
+        where: {
+          id_soporte: idSoporte,
+          citas_soporte: { some: { created_at: { gte: inicioSemana } } },
+        },
+      }),
+    ]);
+
+    return { ticketsAbiertos, enEspera, derivadosEstaSemana };
+  }
+
+  async getSoporteColaTrabajo(idSoporte: number, limit: number): Promise<SoporteColaTicketItem[]> {
+    const tickets = await this.prisma.tickets.findMany({
+      where: { id_soporte: idSoporte, estado: { in: ESTADOS_TICKET_ABIERTO } },
+      orderBy: { created_at: 'asc' },
+      take: limit,
+      select: {
+        id_tickets: true,
+        pin: true,
+        asunto: true,
+        estado: true,
+        es_software: true,
+        id_equipo: true,
+        created_at: true,
+        updated_at: true,
+        equipos: {
+          select: {
+            nombre_equipo: true,
+            num_serie: true,
+            marca_modelo: true,
+            tipo: true,
+            clientes: { select: { nombre_principal: true } },
+            sucursales: { select: { nombre_sucursal: true } },
+          },
+        },
+      },
+    });
+
+    return tickets.map((ticket) => DashboardMapper.toSoporteColaTicketItem(ticket));
+  }
+
+  async getSoporteDerivacionesInSitu(idSoporte: number): Promise<SoporteDerivacionInSituItem[]> {
+    const citas = await this.prisma.citas_soporte.findMany({
+      where: {
+        estado: { in: ESTADOS_CITA_VIGENTE },
+        tickets: { id_soporte: idSoporte },
+      },
+      orderBy: [{ fecha_programada: 'asc' }, { hora_inicio: 'asc' }],
+      take: MAX_DERIVACIONES_INSITU,
+      select: {
+        id_cita: true,
+        id_ticket: true,
+        fecha_programada: true,
+        hora_inicio: true,
+        hora_fin: true,
+        estado: true,
+        observaciones: true,
+        tickets: { select: { pin: true, asunto: true, estado: true } },
+        sucursales: { select: { nombre_sucursal: true } },
+        usuarios: { select: { nombre: true, apellido: true } },
+      },
+    });
+
+    return citas.map((cita) => DashboardMapper.toSoporteDerivacionInSituItem(cita));
+  }
+
+  async getSoporteFlujoTickets(idSoporte: number, days: number): Promise<SoporteFlujoSemanal> {
+    const inicioVentana = startOfDay(addDays(new Date(), -(days - 1)));
+
+    // Una consulta por métrica y agrupación por día en memoria (evita 2 × N counts)
+    const [asignados, cerrados, derivadosInSituTotal] = await Promise.all([
+      // No existe fecha de asignación: created_at es la referencia (la asignación es inmediata/automática)
+      this.prisma.tickets.findMany({
+        where: { id_soporte: idSoporte, created_at: { gte: inicioVentana } },
+        select: { created_at: true },
+      }),
+      this.prisma.tickets.findMany({
+        where: {
+          id_soporte: idSoporte,
+          estado: tickets_estado.Cerrado,
+          updated_at: { gte: inicioVentana },
+        },
+        select: { updated_at: true },
+      }),
+      this.prisma.tickets.count({
+        where: {
+          id_soporte: idSoporte,
+          citas_soporte: { some: { created_at: { gte: inicioVentana } } },
+        },
+      }),
+    ]);
+
+    return DashboardMapper.toSoporteFlujoSemanal({
+      days,
+      asignadosAt: asignados.map((t) => t.created_at),
+      cerradosAt: cerrados.map((t) => t.updated_at),
+      derivadosInSituTotal,
     });
   }
 }

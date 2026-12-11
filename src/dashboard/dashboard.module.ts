@@ -1,7 +1,12 @@
 // src/dashboard/dashboard.module.ts
 import { Module } from '@nestjs/common';
 import { DashboardController } from './infrastructure/controllers/dashboard.controller';
+import { SoporteRemotoDashboardController } from './infrastructure/controllers/soporte-remoto-dashboard.controller';
 import { GetAdminDashboardMetricsUseCase } from './application/use-cases/get-admin-dashboard-metrics.use-case';
+import { GetSoporteRemotoKpisUseCase } from './application/use-cases/get-soporte-remoto-kpis.use-case';
+import { GetSoporteColaTrabajoUseCase } from './application/use-cases/get-soporte-cola-trabajo.use-case';
+import { GetSoporteDerivacionesInSituUseCase } from './application/use-cases/get-soporte-derivaciones-insitu.use-case';
+import { GetSoporteFlujoTicketsUseCase } from './application/use-cases/get-soporte-flujo-tickets.use-case';
 import { DASHBOARD_REPOSITORY } from './domain/ports/dashboard.repository.port';
 import { DashboardPrismaRepository } from './infrastructure/adapters/persistence/dashboard-prisma.repository';
 import { PrismaService } from '@/common/infrastructure/prisma/prisma.service';
@@ -11,9 +16,13 @@ import { AuthModule } from '../auth/auth.module';
   imports: [
     AuthModule,
   ],
-  controllers: [DashboardController],
+  controllers: [DashboardController, SoporteRemotoDashboardController],
   providers: [
     GetAdminDashboardMetricsUseCase,
+    GetSoporteRemotoKpisUseCase,
+    GetSoporteColaTrabajoUseCase,
+    GetSoporteDerivacionesInSituUseCase,
+    GetSoporteFlujoTicketsUseCase,
     PrismaService,
     {
       provide: DASHBOARD_REPOSITORY,
@@ -22,6 +31,10 @@ import { AuthModule } from '../auth/auth.module';
   ],
   exports: [
     GetAdminDashboardMetricsUseCase,
+    GetSoporteRemotoKpisUseCase,
+    GetSoporteColaTrabajoUseCase,
+    GetSoporteDerivacionesInSituUseCase,
+    GetSoporteFlujoTicketsUseCase,
   ],
 })
 export class DashboardModule {}

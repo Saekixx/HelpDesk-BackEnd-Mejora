@@ -5,6 +5,61 @@ import {
   CitaHoySummary, 
   AlertaLicencia 
 } from '../../../../domain/entities/admin-dashboard-metrics.entity';
+import {
+  SoporteCitaEstado,
+  SoporteColaTicketItem,
+  SoporteDerivacionInSituItem,
+  SoporteFlujoSemanal,
+  SoporteTicketEstado,
+} from '../../../../domain/entities/soporte-remoto-dashboard.entity';
+import {
+  addDays,
+  formatDbDate,
+  formatDbTime,
+  formatLocalDate,
+  getDiaAbreviado,
+  startOfDay,
+} from '../helpers/dashboard-date.helpers';
+
+// Resultados crudos de Prisma (solo los campos que consume cada mapeo)
+export interface SoporteColaTicketRaw {
+  id_tickets: number;
+  pin: string;
+  asunto: string;
+  estado: string | null;
+  es_software: boolean | null;
+  id_equipo: number;
+  created_at: Date | null;
+  updated_at: Date | null;
+  equipos: {
+    nombre_equipo: string | null;
+    num_serie: string | null;
+    marca_modelo: string | null;
+    tipo: string;
+    clientes: { nombre_principal: string } | null;
+    sucursales: { nombre_sucursal: string } | null;
+  };
+}
+
+export interface SoporteDerivacionRaw {
+  id_cita: number;
+  id_ticket: number;
+  fecha_programada: Date;
+  hora_inicio: Date;
+  hora_fin: Date | null;
+  estado: string | null;
+  observaciones: string | null;
+  tickets: { pin: string; asunto: string; estado: string | null };
+  sucursales: { nombre_sucursal: string };
+  usuarios: { nombre: string; apellido: string };
+}
+
+export interface SoporteFlujoRaw {
+  days: number;
+  asignadosAt: (Date | null)[];
+  cerradosAt: (Date | null)[];
+  derivadosInSituTotal: number;
+}
 
 export class DashboardMapper {
   
@@ -95,5 +150,89 @@ export class DashboardMapper {
       },
       alertasLicencias,
     });
+  }
+
+  // ---------- Dashboard Soporte Remoto ----------
+
+  private static contextoEtiqueta(raw: SoporteColaTicketRaw): string | undefined {
+    if (raw.estado === 'Reabierto') return 'Ticket reabierto';
+    if (raw.estado === 'En_Espera_Repuesto') return 'Esperando repuesto';
+    if (raw.es_software) return 'Software';
+    return undefined;
+  }
+
+  public static toSoporteColaTicketItem(raw: SoporteColaTicketRaw): SoporteColaTicketItem {
+    const { equipos } = raw;
+
+    return {
+      idTicket: raw.id_tickets,
+      pin: raw.pin,
+      asunto: raw.asunto,
+      estado: (raw.estado ?? 'Pendiente') as SoporteTicketEstado,
+      clienteNombre: equipos.clientes?.nombre_principal ?? 'Sin cliente',
+      sucursalNombre: equipos.sucursales?.nombre_sucursal ?? 'Sin sucursal',
+      equipoCodigo: equipos.nombre_equipo ?? equipos.num_serie ?? `EQ-${raw.id_equipo}`,
+      equipoModelo: equipos.marca_modelo ?? equipos.tipo,
+      createdAt: raw.created_at,
+      updatedAt: raw.updated_at,
+      contextoEtiqueta: DashboardMapper.contextoEtiqueta(raw),
+    };
+  }
+
+  public static toSoporteDerivacionInSituItem(
+    raw: SoporteDerivacionRaw,
+  ): SoporteDerivacionInSituItem {
+    const horaInicio = formatDbTime(raw.hora_inicio);
+
+    return {
+      idCita: raw.id_cita,
+      idTicket: raw.id_ticket,
+      pin: raw.tickets.pin,
+      asunto: raw.tickets.asunto,
+      sucursalNombre: raw.sucursales.nombre_sucursal,
+      estadoTicket: (raw.tickets.estado ?? 'Pendiente') as SoporteTicketEstado,
+      estadoCita: (raw.estado ?? 'Pendiente') as SoporteCitaEstado,
+      tecnicoInSituNombre: `${raw.usuarios.nombre} ${raw.usuarios.apellido}`.trim(),
+      fechaProgramada: formatDbDate(raw.fecha_programada),
+      franjaHoraria: raw.hora_fin ? `${horaInicio} - ${formatDbTime(raw.hora_fin)}` : horaInicio,
+      observaciones: raw.observaciones ?? undefined,
+    };
+  }
+
+  private static countByLocalDay(dates: (Date | null)[]): Map<string, number> {
+    const counts = new Map<string, number>();
+
+    for (const date of dates) {
+      if (!date) continue;
+      const key = formatLocalDate(date);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    return counts;
+  }
+
+  public static toSoporteFlujoSemanal(raw: SoporteFlujoRaw, today = new Date()): SoporteFlujoSemanal {
+    const asignadosPorDia = DashboardMapper.countByLocalDay(raw.asignadosAt);
+    const cerradosPorDia = DashboardMapper.countByLocalDay(raw.cerradosAt);
+    const primerDia = addDays(startOfDay(today), -(raw.days - 1));
+
+    const dias = Array.from({ length: raw.days }, (_, i) => {
+      const date = addDays(primerDia, i);
+      const fecha = formatLocalDate(date);
+
+      return {
+        fecha,
+        dia: getDiaAbreviado(date),
+        asignados: asignadosPorDia.get(fecha) ?? 0,
+        cerrados: cerradosPorDia.get(fecha) ?? 0,
+      };
+    });
+
+    return {
+      asignadosSemana: dias.reduce((total, d) => total + d.asignados, 0),
+      cerradosSemana: dias.reduce((total, d) => total + d.cerrados, 0),
+      derivadosInSituTotal: raw.derivadosInSituTotal,
+      dias,
+    };
   }
 }
