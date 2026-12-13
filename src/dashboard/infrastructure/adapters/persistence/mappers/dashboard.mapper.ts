@@ -13,6 +13,10 @@ import {
   SoporteTicketEstado,
 } from '../../../../domain/entities/soporte-remoto-dashboard.entity';
 import {
+  SoporteInsituColaCitaItem,
+  SoporteInsituFlujoSemanal,
+} from '../../../../domain/entities/soporte-insitu-dashboard.entity';
+import {
   addDays,
   formatDbDate,
   formatDbTime,
@@ -59,6 +63,41 @@ export interface SoporteFlujoRaw {
   asignadosAt: (Date | null)[];
   cerradosAt: (Date | null)[];
   derivadosInSituTotal: number;
+}
+
+// Fila cruda que devuelve el select de la cola insitu en el repositorio:
+// así se ve la cita de Prisma antes de convertirla a la entidad del front.
+export interface SoporteInsituCitaRaw {
+  id_cita: number;
+  id_ticket: number;
+  fecha_programada: Date;
+  hora_inicio: Date;
+  hora_fin: Date | null;
+  estado: string | null;
+  observaciones: string | null;
+  tickets: {
+    pin: string;
+    asunto: string;
+    estado: string | null;
+    equipos: {
+      id_equipo: number;
+      nombre_equipo: string | null;
+      num_serie: string | null;
+      marca_modelo: string | null;
+      tipo: string;
+    };
+  };
+  sucursales: {
+    nombre_sucursal: string;
+    direccion: string;
+    clientes: { nombre_principal: string } | null;
+  };
+}
+
+export interface SoporteInsituFlujoRaw {
+  days: number;
+  asignadasAt: (Date | null)[];
+  completadasAt: (Date | null)[];
 }
 
 export class DashboardMapper {
@@ -232,6 +271,62 @@ export class DashboardMapper {
       asignadosSemana: dias.reduce((total, d) => total + d.asignados, 0),
       cerradosSemana: dias.reduce((total, d) => total + d.cerrados, 0),
       derivadosInSituTotal: raw.derivadosInSituTotal,
+      dias,
+    };
+  }
+
+  // ---------- Dashboard Soporte Insitu ----------
+
+  // Convierte una cita vigente (con su ticket, sucursal y equipo) en el ítem
+  // que consume la agenda del front: fecha/franja vienen de las columnas @db.Date/@db.Time
+  // (UTC, por eso formatDbDate/formatDbTime) y código/modelo del equipo tienen fallback.
+  public static toSoporteInsituColaCitaItem(raw: SoporteInsituCitaRaw): SoporteInsituColaCitaItem {
+    const horaInicio = formatDbTime(raw.hora_inicio);
+    const equipo = raw.tickets.equipos;
+
+    return {
+      idCita: raw.id_cita,
+      idTicket: raw.id_ticket,
+      pin: raw.tickets.pin,
+      asunto: raw.tickets.asunto,
+      estadoTicket: (raw.tickets.estado ?? 'Pendiente') as SoporteTicketEstado,
+      estadoCita: (raw.estado ?? 'Pendiente') as SoporteCitaEstado,
+      fechaProgramada: formatDbDate(raw.fecha_programada),
+      franjaHoraria: raw.hora_fin ? `${horaInicio} - ${formatDbTime(raw.hora_fin)}` : horaInicio,
+      sucursalNombre: raw.sucursales.nombre_sucursal,
+      sucursalDireccion: raw.sucursales.direccion,
+      clienteNombre: raw.sucursales.clientes?.nombre_principal ?? 'Sin cliente',
+      equipoCodigo: equipo.nombre_equipo ?? equipo.num_serie ?? `EQ-${equipo.id_equipo}`,
+      equipoModelo: equipo.marca_modelo ?? equipo.tipo,
+      observaciones: raw.observaciones ?? undefined,
+    };
+  }
+
+  // Agrupa los timestamps de asignadas/completadas por día local y genera la serie
+  // completa de la ventana (días sin actividad en 0) que usa el gráfico del front.
+  public static toSoporteInsituFlujoSemanal(
+    raw: SoporteInsituFlujoRaw,
+    today = new Date(),
+  ): SoporteInsituFlujoSemanal {
+    const asignadasPorDia = DashboardMapper.countByLocalDay(raw.asignadasAt);
+    const completadasPorDia = DashboardMapper.countByLocalDay(raw.completadasAt);
+    const primerDia = addDays(startOfDay(today), -(raw.days - 1));
+
+    const dias = Array.from({ length: raw.days }, (_, i) => {
+      const date = addDays(primerDia, i);
+      const fecha = formatLocalDate(date);
+
+      return {
+        fecha,
+        dia: getDiaAbreviado(date),
+        asignadas: asignadasPorDia.get(fecha) ?? 0,
+        completadas: completadasPorDia.get(fecha) ?? 0,
+      };
+    });
+
+    return {
+      asignadasSemana: dias.reduce((total, d) => total + d.asignadas, 0),
+      completadasSemana: dias.reduce((total, d) => total + d.completadas, 0),
       dias,
     };
   }

@@ -15,6 +15,12 @@ import {
   SoporteFlujoDiaResponseDto,
   SoporteFlujoSemanalResponseDto,
 } from '../dtos/soporte-flujo-semanal-response.dto';
+import { SoporteInsituKpisResponseDto } from '../dtos/soporte-insitu-kpis-response.dto';
+import { SoporteInsituColaCitaResponseDto } from '../dtos/soporte-insitu-cola-cita-response.dto';
+import {
+  SoporteInsituFlujoDiaResponseDto,
+  SoporteInsituFlujoSemanalResponseDto,
+} from '../dtos/soporte-insitu-flujo-semanal-response.dto';
 
 export function ApiGetAdminDashboardDocs() {
   return applyDecorators(
@@ -211,6 +217,115 @@ export function ApiGetSoporteFlujoTicketsDocs() {
       SoporteFlujoSemanalResponseDto,
       'Flujo de tickets obtenido exitosamente',
       SOPORTE_FLUJO_EJEMPLO,
+    ),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description: 'Parámetro `days` inválido (entero entre 1 y 31).',
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard Soporte Insitu (endpoints independientes, solo rol SOPORTE_INSITU)
+// ---------------------------------------------------------------------------
+
+// El tag y el bearer ('access-token') se declaran a nivel de controlador: Swagger
+// concatena los de clase y método, por lo que repetirlos aquí los duplicaría (igual que en el remoto).
+function apiSoporteInsituBase(summary: string, description: string) {
+  return applyDecorators(
+    ApiOperation({ summary, description }),
+    ApiResponse({
+      status: HttpStatus.UNAUTHORIZED,
+      description: 'Token inválido, expirado o ausente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.FORBIDDEN,
+      description: 'El usuario autenticado no tiene el rol SOPORTE_INSITU.',
+    }),
+  );
+}
+
+const SOPORTE_INSITU_KPIS_EJEMPLO = {
+  citasHoy: 3,
+  enCamino: 1,
+  completadasEstaSemana: 5,
+};
+
+const SOPORTE_INSITU_COLA_EJEMPLO = [
+  {
+    idCita: 45,
+    idTicket: 128,
+    pin: 'A7K2M9',
+    asunto: 'La laptop no enciende',
+    estadoTicket: 'Derivado_InSitu',
+    estadoCita: 'Pendiente',
+    fechaProgramada: '2026-12-14',
+    franjaHoraria: '09:00 - 12:00',
+    sucursalNombre: 'Sede Miraflores',
+    sucursalDireccion: 'Av. Larco 123, Miraflores',
+    clienteNombre: 'Corporación ACME S.A.C.',
+    equipoCodigo: 'LAP-0042',
+    equipoModelo: 'Dell Latitude 5420',
+    observaciones: 'Llevar cable de red de repuesto',
+  },
+];
+
+const SOPORTE_INSITU_FLUJO_EJEMPLO = {
+  asignadasSemana: 9,
+  completadasSemana: 7,
+  dias: [
+    { fecha: '2026-12-09', dia: 'Mié', asignadas: 2, completadas: 1 },
+    { fecha: '2026-12-10', dia: 'Jue', asignadas: 1, completadas: 2 },
+    { fecha: '2026-12-11', dia: 'Vie', asignadas: 2, completadas: 1 },
+  ],
+};
+
+export function ApiGetSoporteInsituKpisDocs() {
+  return applyDecorators(
+    ApiExtraModels(SoporteInsituKpisResponseDto),
+    apiSoporteInsituBase(
+      'KPIs del Dashboard de Soporte Insitu',
+      'Devuelve los indicadores del técnico insitu autenticado: citas vigentes de hoy, citas actualmente en curso y completadas desde el lunes de la semana en curso. El técnico se identifica por el JWT.',
+    ),
+    apiOkEnvelope(
+      SoporteInsituKpisResponseDto,
+      'KPIs de soporte insitu obtenidos exitosamente',
+      SOPORTE_INSITU_KPIS_EJEMPLO,
+    ),
+  );
+}
+
+export function ApiGetSoporteInsituColaTrabajoDocs() {
+  return applyDecorators(
+    ApiExtraModels(SoporteInsituColaCitaResponseDto),
+    apiSoporteInsituBase(
+      'Cola de trabajo del técnico de Soporte Insitu',
+      'Devuelve las citas vigentes (Pendiente, En_Camino o Reprogramada) asignadas al técnico autenticado, ordenadas por fecha y hora de visita. Usa `queueLimit` para limitar la cantidad.',
+    ),
+    apiOkEnvelope(
+      SoporteInsituColaCitaResponseDto,
+      'Cola de trabajo de soporte insitu obtenida exitosamente',
+      SOPORTE_INSITU_COLA_EJEMPLO,
+      true,
+    ),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description: 'Parámetro `queueLimit` inválido (entero entre 1 y 50).',
+    }),
+  );
+}
+
+export function ApiGetSoporteInsituFlujoCitasDocs() {
+  return applyDecorators(
+    ApiExtraModels(SoporteInsituFlujoSemanalResponseDto, SoporteInsituFlujoDiaResponseDto),
+    apiSoporteInsituBase(
+      'Flujo de citas del técnico de Soporte Insitu',
+      'Devuelve, para los últimos `days` días (incluyendo hoy), las citas asignadas y completadas por día del técnico autenticado. Las asignadas se cuentan por fecha de creación de la cita; las completadas, por su última actualización.',
+    ),
+    apiOkEnvelope(
+      SoporteInsituFlujoSemanalResponseDto,
+      'Flujo de citas de soporte insitu obtenido exitosamente',
+      SOPORTE_INSITU_FLUJO_EJEMPLO,
     ),
     ApiResponse({
       status: HttpStatus.BAD_REQUEST,

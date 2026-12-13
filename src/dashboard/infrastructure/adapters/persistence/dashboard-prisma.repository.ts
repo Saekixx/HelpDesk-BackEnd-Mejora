@@ -11,6 +11,11 @@ import {
   SoporteFlujoSemanal,
   SoporteRemotoKpis,
 } from '../../../domain/entities/soporte-remoto-dashboard.entity';
+import {
+  SoporteInsituColaCitaItem,
+  SoporteInsituFlujoSemanal,
+  SoporteInsituKpis,
+} from '../../../domain/entities/soporte-insitu-dashboard.entity';
 import { DashboardMapper } from './mappers/dashboard.mapper';
 import { addDays, startOfDay, startOfWeek } from './helpers/dashboard-date.helpers';
 
@@ -336,6 +341,121 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
       asignadosAt: asignados.map((t) => t.created_at),
       cerradosAt: cerrados.map((t) => t.updated_at),
       derivadosInSituTotal,
+    });
+  }
+
+  // KPIs del insitu: 3 counts en paralelo sobre `citas_soporte` del técnico.
+  // - citasHoy: vigentes programadas para hoy (fecha_programada entre hoy y mañana).
+  // - enCamino: las que tiene en curso ahora (sin filtro de fecha, como ticketsAbiertos en el remoto).
+  // - completadasEstaSemana: completadas desde el lunes local (se imputan por updated_at).
+  async getSoporteInsituKpis(idTecnico: number): Promise<SoporteInsituKpis> {
+    const hoy = startOfDay(new Date());
+    const manana = addDays(hoy, 1);
+    const inicioSemana = startOfWeek(new Date());
+
+    const [citasHoy, enCamino, completadasEstaSemana] = await Promise.all([
+      this.prisma.citas_soporte.count({
+        where: {
+          id_tecnico: idTecnico,
+          fecha_programada: { gte: hoy, lt: manana },
+          estado: { in: ESTADOS_CITA_VIGENTE },
+        },
+      }),
+      this.prisma.citas_soporte.count({
+        where: { id_tecnico: idTecnico, estado: citas_soporte_estado.En_Camino },
+      }),
+      this.prisma.citas_soporte.count({
+        where: {
+          id_tecnico: idTecnico,
+          estado: citas_soporte_estado.Completada,
+          updated_at: { gte: inicioSemana },
+        },
+      }),
+    ]);
+
+    return { citasHoy, enCamino, completadasEstaSemana };
+  }
+
+  // Cola/agenda del insitu: sus citas vigentes ordenadas por fecha y hora de visita
+  // (las vencidas sin cerrar salen primero). El select trae solo lo que el front pinta
+  // en la agenda; el resto (tipo de visita, etc.) se pide al detalle de la cita.
+  async getSoporteInsituColaTrabajo(
+    idTecnico: number,
+    limit: number,
+  ): Promise<SoporteInsituColaCitaItem[]> {
+    const citas = await this.prisma.citas_soporte.findMany({
+      where: {
+        id_tecnico: idTecnico,
+        estado: { in: ESTADOS_CITA_VIGENTE },
+      },
+      orderBy: [{ fecha_programada: 'asc' }, { hora_inicio: 'asc' }],
+      take: limit,
+      select: {
+        id_cita: true,
+        id_ticket: true,
+        fecha_programada: true,
+        hora_inicio: true,
+        hora_fin: true,
+        estado: true,
+        observaciones: true,
+        tickets: {
+          select: {
+            pin: true,
+            asunto: true,
+            estado: true,
+            equipos: {
+              select: {
+                id_equipo: true,
+                nombre_equipo: true,
+                num_serie: true,
+                marca_modelo: true,
+                tipo: true,
+              },
+            },
+          },
+        },
+        sucursales: {
+          select: {
+            nombre_sucursal: true,
+            direccion: true,
+            clientes: { select: { nombre_principal: true } },
+          },
+        },
+      },
+    });
+
+    return citas.map((cita) => DashboardMapper.toSoporteInsituColaCitaItem(cita));
+  }
+
+  // Flujo del insitu: trae los timestamps crudos de asignadas/completadas de la ventana
+  // y el mapper los agrupa por día (una consulta por métrica, igual que en el remoto).
+  async getSoporteInsituFlujoCitas(
+    idTecnico: number,
+    days: number,
+  ): Promise<SoporteInsituFlujoSemanal> {
+    const inicioVentana = startOfDay(addDays(new Date(), -(days - 1)));
+
+    // Una consulta por métrica y agrupación por día en memoria (evita 2 × N counts)
+    const [asignadas, completadas] = await Promise.all([
+      // La cita se crea en la derivación: created_at marca cuándo se le asignó la visita
+      this.prisma.citas_soporte.findMany({
+        where: { id_tecnico: idTecnico, created_at: { gte: inicioVentana } },
+        select: { created_at: true },
+      }),
+      this.prisma.citas_soporte.findMany({
+        where: {
+          id_tecnico: idTecnico,
+          estado: citas_soporte_estado.Completada,
+          updated_at: { gte: inicioVentana },
+        },
+        select: { updated_at: true },
+      }),
+    ]);
+
+    return DashboardMapper.toSoporteInsituFlujoSemanal({
+      days,
+      asignadasAt: asignadas.map((c) => c.created_at),
+      completadasAt: completadas.map((c) => c.updated_at),
     });
   }
 }
