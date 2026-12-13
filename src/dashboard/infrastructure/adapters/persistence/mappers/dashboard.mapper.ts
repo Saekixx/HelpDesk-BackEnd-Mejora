@@ -13,12 +13,10 @@ import {
   SoporteTicketEstado,
 } from '../../../../domain/entities/soporte-remoto-dashboard.entity';
 import {
-  addDays,
+  buildDayWindow,
+  countByLocalDay,
   formatDbDate,
-  formatDbTime,
-  formatLocalDate,
-  getDiaAbreviado,
-  startOfDay,
+  formatFranjaHoraria,
 } from '../helpers/dashboard-date.helpers';
 
 // Resultados crudos de Prisma (solo los campos que consume cada mapeo)
@@ -182,8 +180,6 @@ export class DashboardMapper {
   public static toSoporteDerivacionInSituItem(
     raw: SoporteDerivacionRaw,
   ): SoporteDerivacionInSituItem {
-    const horaInicio = formatDbTime(raw.hora_inicio);
-
     return {
       idCita: raw.id_cita,
       idTicket: raw.id_ticket,
@@ -194,39 +190,21 @@ export class DashboardMapper {
       estadoCita: (raw.estado ?? 'Pendiente') as SoporteCitaEstado,
       tecnicoInSituNombre: `${raw.usuarios.nombre} ${raw.usuarios.apellido}`.trim(),
       fechaProgramada: formatDbDate(raw.fecha_programada),
-      franjaHoraria: raw.hora_fin ? `${horaInicio} - ${formatDbTime(raw.hora_fin)}` : horaInicio,
+      franjaHoraria: formatFranjaHoraria(raw.hora_inicio, raw.hora_fin),
       observaciones: raw.observaciones ?? undefined,
     };
   }
 
-  private static countByLocalDay(dates: (Date | null)[]): Map<string, number> {
-    const counts = new Map<string, number>();
-
-    for (const date of dates) {
-      if (!date) continue;
-      const key = formatLocalDate(date);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-
-    return counts;
-  }
-
   public static toSoporteFlujoSemanal(raw: SoporteFlujoRaw, today = new Date()): SoporteFlujoSemanal {
-    const asignadosPorDia = DashboardMapper.countByLocalDay(raw.asignadosAt);
-    const cerradosPorDia = DashboardMapper.countByLocalDay(raw.cerradosAt);
-    const primerDia = addDays(startOfDay(today), -(raw.days - 1));
+    const asignadosPorDia = countByLocalDay(raw.asignadosAt);
+    const cerradosPorDia = countByLocalDay(raw.cerradosAt);
 
-    const dias = Array.from({ length: raw.days }, (_, i) => {
-      const date = addDays(primerDia, i);
-      const fecha = formatLocalDate(date);
-
-      return {
-        fecha,
-        dia: getDiaAbreviado(date),
-        asignados: asignadosPorDia.get(fecha) ?? 0,
-        cerrados: cerradosPorDia.get(fecha) ?? 0,
-      };
-    });
+    const dias = buildDayWindow(raw.days, today).map(({ fecha, dia }) => ({
+      fecha,
+      dia,
+      asignados: asignadosPorDia.get(fecha) ?? 0,
+      cerrados: cerradosPorDia.get(fecha) ?? 0,
+    }));
 
     return {
       asignadosSemana: dias.reduce((total, d) => total + d.asignados, 0),

@@ -6,6 +6,13 @@ import {
   SoporteFlujoSemanal,
   SoporteRemotoKpis,
 } from '../entities/soporte-remoto-dashboard.entity';
+import {
+  ClienteAvisoImportante,
+  ClienteTecnicoAsignado,
+  ClienteTicketRecienteItem,
+  ClienteTrabajadorKpis,
+  ClienteVolumenTickets,
+} from '../entities/cliente-trabajador-dashboard.entity';
 import { DashboardFilterCriteria } from '../criteria/dashboard-filter.criteria';
 
 export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
@@ -18,4 +25,17 @@ export interface DashboardRepositoryPort {
   getSoporteColaTrabajo(idSoporte: number, limit: number): Promise<SoporteColaTicketItem[]>;
   getSoporteDerivacionesInSitu(idSoporte: number): Promise<SoporteDerivacionInSituItem[]>;
   getSoporteFlujoTickets(idSoporte: number, days: number): Promise<SoporteFlujoSemanal>;
+
+  // Dashboard Cliente Trabajador (consultas independientes por bloque)
+  getClienteTrabajadorKpis(idTrabajador: number): Promise<ClienteTrabajadorKpis>;
+  getClienteTrabajadorTicketsRecientes(
+    idTrabajador: number,
+    limit: number,
+  ): Promise<ClienteTicketRecienteItem[]>;
+  getClienteTrabajadorTecnicoAsignado(idTrabajador: number): Promise<ClienteTecnicoAsignado | null>;
+  getClienteTrabajadorVolumenTickets(
+    idTrabajador: number,
+    days: number,
+  ): Promise<ClienteVolumenTickets>;
+  getClienteTrabajadorAvisos(idTrabajador: number): Promise<ClienteAvisoImportante[]>;
 }

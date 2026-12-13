@@ -11,7 +11,7 @@ import { SoporteRemotoKpisResponseDto } from '../dtos/soporte-remoto-kpis-respon
 import { SoporteColaTicketResponseDto } from '../dtos/soporte-cola-ticket-response.dto';
 import { SoporteDerivacionInSituResponseDto } from '../dtos/soporte-derivacion-insitu-response.dto';
 import { SoporteFlujoSemanalResponseDto } from '../dtos/soporte-flujo-semanal-response.dto';
-import { ParseIdSoportePipe } from '../pipes/parse-id-soporte.pipe';
+import { ParseIdUsuarioPipe } from '../pipes/parse-id-usuario.pipe';
 import {
   ApiGetSoporteRemotoKpisDocs,
   ApiGetSoporteColaTrabajoDocs,
@@ -43,7 +43,7 @@ export class SoporteRemotoDashboardController {
   @Get('kpis')
   @ApiGetSoporteRemotoKpisDocs()
   async getKpis(
-    @CurrentUser('sub', ParseIdSoportePipe) idSoporte: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idSoporte: number,
   ): Promise<{ message: string; data: SoporteRemotoKpisResponseDto }> {
     const data = await this.getSoporteRemotoKpisUseCase.execute(idSoporte);
     return { message: 'KPIs de soporte remoto obtenidos exitosamente', data };
@@ -52,7 +52,7 @@ export class SoporteRemotoDashboardController {
   @Get('cola-trabajo')
   @ApiGetSoporteColaTrabajoDocs()
   async getColaTrabajo(
-    @CurrentUser('sub', ParseIdSoportePipe) idSoporte: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idSoporte: number,
     @Query() query: GetSoporteColaTrabajoQueryDto,
   ): Promise<{ message: string; data: SoporteColaTicketResponseDto[] }> {
     const data = await this.getSoporteColaTrabajoUseCase.execute(
@@ -65,7 +65,7 @@ export class SoporteRemotoDashboardController {
   @Get('derivaciones-insitu')
   @ApiGetSoporteDerivacionesInSituDocs()
   async getDerivacionesInSitu(
-    @CurrentUser('sub', ParseIdSoportePipe) idSoporte: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idSoporte: number,
   ): Promise<{ message: string; data: SoporteDerivacionInSituResponseDto[] }> {
     const data =
       await this.getSoporteDerivacionesInSituUseCase.execute(idSoporte);
@@ -75,7 +75,7 @@ export class SoporteRemotoDashboardController {
   @Get('flujo-tickets')
   @ApiGetSoporteFlujoTicketsDocs()
   async getFlujoTickets(
-    @CurrentUser('sub', ParseIdSoportePipe) idSoporte: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idSoporte: number,
     @Query() query: GetSoporteFlujoTicketsQueryDto,
   ): Promise<{ message: string; data: SoporteFlujoSemanalResponseDto }> {
     const data = await this.getSoporteFlujoTicketsUseCase.execute(

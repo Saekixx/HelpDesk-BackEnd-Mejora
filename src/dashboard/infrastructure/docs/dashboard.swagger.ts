@@ -49,11 +49,12 @@ export function ApiGetAdminDashboardDocs() {
 // ---------------------------------------------------------------------------
 
 // Respuesta 200 con el sobre estándar { status, message, data } del ResponseInterceptor
-function apiOkEnvelope(
+export function apiOkEnvelope(
   model: Type<unknown>,
   message: string,
   example: unknown,
   isArray = false,
+  nullable = false,
 ) {
   return ApiResponse({
     status: HttpStatus.OK,
@@ -64,7 +65,9 @@ function apiOkEnvelope(
         message: { type: 'string', example: message },
         data: isArray
           ? { type: 'array', items: { $ref: getSchemaPath(model) } }
-          : { $ref: getSchemaPath(model) },
+          : nullable
+            ? { allOf: [{ $ref: getSchemaPath(model) }], nullable: true }
+            : { $ref: getSchemaPath(model) },
       },
       example: { status: 200, message, data: example },
     },

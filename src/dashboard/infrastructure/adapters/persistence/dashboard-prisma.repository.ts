@@ -1,21 +1,30 @@
 // src/dashboard/infrastructure/adapters/persistence/dashboard-prisma.repository.ts
 import { Injectable } from '@nestjs/common';
-import { citas_soporte_estado, tickets_estado } from '@prisma/client';
+import { citas_soporte_estado, Prisma, tickets_estado } from '@prisma/client';
 import { PrismaService } from '@/common/infrastructure/prisma/prisma.service';
 import { DashboardRepositoryPort } from '../../../domain/ports/dashboard.repository.port';
 import { DashboardFilterCriteria } from '../../../domain/criteria/dashboard-filter.criteria';
 import { AdminDashboardMetrics } from '../../../domain/entities/admin-dashboard-metrics.entity';
+import {
+  ClienteAvisoImportante,
+  ClienteTecnicoAsignado,
+  ClienteTicketRecienteItem,
+  ClienteTrabajadorKpis,
+  ClienteVolumenTickets,
+} from '../../../domain/entities/cliente-trabajador-dashboard.entity';
 import {
   SoporteColaTicketItem,
   SoporteDerivacionInSituItem,
   SoporteFlujoSemanal,
   SoporteRemotoKpis,
 } from '../../../domain/entities/soporte-remoto-dashboard.entity';
+import { ClienteTrabajadorNotFoundException } from '../../../domain/exceptions/dashboard.exceptions';
 import { DashboardMapper } from './mappers/dashboard.mapper';
-import { addDays, startOfDay, startOfWeek } from './helpers/dashboard-date.helpers';
+import { ClienteTrabajadorMapper } from './mappers/cliente-trabajador.mapper';
+import { addDays, startOfDay, startOfMonth, startOfWeek } from './helpers/dashboard-date.helpers';
 
-// Tickets que el técnico remoto tiene "en sus manos": excluye Pendiente (sin asignar),
-// Derivado_InSitu (en manos de InSitu) y Cerrado.
+// Tickets "en manos" del soporte remoto: excluye Pendiente (sin asignar),
+// Derivado_InSitu (en manos de InSitu) y Cerrado. Es también el criterio de `enAtencion` del trabajador.
 const ESTADOS_TICKET_ABIERTO: tickets_estado[] = [
   tickets_estado.Asignado,
   tickets_estado.En_Progreso,
@@ -31,6 +40,33 @@ const ESTADOS_CITA_VIGENTE: citas_soporte_estado[] = [
 ];
 
 const MAX_DERIVACIONES_INSITU = 20;
+
+// Estados que generan aviso al cliente trabajador (En_Progreso solo si tiene soporte asignado)
+const ESTADOS_AVISO: tickets_estado[] = [
+  tickets_estado.Derivado_InSitu,
+  tickets_estado.En_Espera_Repuesto,
+  tickets_estado.Reabierto,
+];
+const MAX_AVISOS_CLIENTE = 20;
+
+const NOMBRE_USUARIO_SELECT = { nombre: true, apellido: true } as const;
+
+// Cita más próxima (o única) aún vigente de un ticket, con técnico y sucursal
+const citaVigenteSelect = {
+  where: { estado: { in: ESTADOS_CITA_VIGENTE } },
+  orderBy: [{ fecha_programada: 'asc' }, { hora_inicio: 'asc' }],
+  take: 1,
+  select: {
+    id_cita: true,
+    fecha_programada: true,
+    hora_inicio: true,
+    hora_fin: true,
+    estado: true,
+    observaciones: true,
+    usuarios: { select: NOMBRE_USUARIO_SELECT },
+    sucursales: { select: { nombre_sucursal: true } },
+  },
+} satisfies Prisma.tickets$citas_soporteArgs;
 
 @Injectable()
 export class DashboardPrismaRepository implements DashboardRepositoryPort {
@@ -337,5 +373,179 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
       cerradosAt: cerrados.map((t) => t.updated_at),
       derivadosInSituTotal,
     });
+  }
+
+  // --- Dashboard Cliente Trabajador ---
+
+  async getClienteTrabajadorKpis(idTrabajador: number): Promise<ClienteTrabajadorKpis> {
+    const inicioSemana = startOfWeek(new Date());
+
+    const [trabajador, conteos, cerradosEstaSemana] = await Promise.all([
+      this.prisma.usuarios.findUnique({
+        where: { id_usuario: idTrabajador },
+        select: {
+          ...NOMBRE_USUARIO_SELECT,
+          clientes: { select: { nombre_principal: true } },
+          sucursales: { select: { nombre_sucursal: true } },
+          area: { select: { nombre_area: true } },
+        },
+      }),
+      this.prisma.tickets.groupBy({
+        by: ['estado'],
+        where: { id_trabajador: idTrabajador },
+        _count: { _all: true },
+      }),
+      this.prisma.tickets.count({
+        where: {
+          id_trabajador: idTrabajador,
+          estado: tickets_estado.Cerrado,
+          updated_at: { gte: inicioSemana },
+        },
+      }),
+    ]);
+
+    if (!trabajador) throw new ClienteTrabajadorNotFoundException();
+
+    const contar = (...estados: tickets_estado[]): number =>
+      conteos
+        .filter((c) => c.estado && estados.includes(c.estado))
+        .reduce((total, c) => total + c._count._all, 0);
+
+    return ClienteTrabajadorMapper.toKpis(trabajador, {
+      pendientesAsignacion: contar(tickets_estado.Pendiente),
+      enAtencion: contar(...ESTADOS_TICKET_ABIERTO),
+      visitaTecnicaEnEspera: contar(tickets_estado.Derivado_InSitu),
+      cerradosTotal: contar(tickets_estado.Cerrado),
+      cerradosEstaSemana,
+    });
+  }
+
+  async getClienteTrabajadorTicketsRecientes(
+    idTrabajador: number,
+    limit: number,
+  ): Promise<ClienteTicketRecienteItem[]> {
+    const tickets = await this.prisma.tickets.findMany({
+      where: { id_trabajador: idTrabajador },
+      orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+      take: limit,
+      select: {
+        id_tickets: true,
+        pin: true,
+        asunto: true,
+        estado: true,
+        id_equipo: true,
+        created_at: true,
+        updated_at: true,
+        equipos: {
+          select: {
+            nombre_equipo: true,
+            num_serie: true,
+            marca_modelo: true,
+            tipo: true,
+            sucursales: { select: { nombre_sucursal: true } },
+          },
+        },
+        usuarios_tickets_id_soporteTousuarios: { select: NOMBRE_USUARIO_SELECT },
+        // Técnico In Situ de la cita más reciente que no se canceló (incluye las ya completadas)
+        citas_soporte: {
+          where: { estado: { not: citas_soporte_estado.Cancelada } },
+          orderBy: [{ fecha_programada: 'desc' }, { hora_inicio: 'desc' }],
+          take: 1,
+          select: { usuarios: { select: NOMBRE_USUARIO_SELECT } },
+        },
+      },
+    });
+
+    return tickets.map((ticket) => ClienteTrabajadorMapper.toTicketReciente(ticket));
+  }
+
+  async getClienteTrabajadorTecnicoAsignado(
+    idTrabajador: number,
+  ): Promise<ClienteTecnicoAsignado | null> {
+    const ticket = await this.prisma.tickets.findFirst({
+      where: {
+        id_trabajador: idTrabajador,
+        id_soporte: { not: null },
+        estado: { not: tickets_estado.Cerrado },
+      },
+      orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+      select: {
+        pin: true,
+        asunto: true,
+        estado: true,
+        usuarios_tickets_id_soporteTousuarios: {
+          select: {
+            ...NOMBRE_USUARIO_SELECT,
+            id_usuario: true,
+            correo: true,
+            telefono: true,
+          },
+        },
+        citas_soporte: citaVigenteSelect,
+      },
+    });
+
+    return ticket ? ClienteTrabajadorMapper.toTecnicoAsignado(ticket) : null;
+  }
+
+  async getClienteTrabajadorVolumenTickets(
+    idTrabajador: number,
+    days: number,
+  ): Promise<ClienteVolumenTickets> {
+    const ahora = new Date();
+    const inicioVentana = startOfDay(addDays(ahora, -(days - 1)));
+
+    // Una consulta para la serie diaria (se agrupa por día en memoria) y un count por resumen
+    const [creados, registradosMes, enAtencionActiva, cerradosTotal] = await Promise.all([
+      this.prisma.tickets.findMany({
+        where: { id_trabajador: idTrabajador, created_at: { gte: inicioVentana } },
+        select: { created_at: true },
+      }),
+      this.prisma.tickets.count({
+        where: { id_trabajador: idTrabajador, created_at: { gte: startOfMonth(ahora) } },
+      }),
+      this.prisma.tickets.count({
+        where: { id_trabajador: idTrabajador, estado: { in: ESTADOS_TICKET_ABIERTO } },
+      }),
+      this.prisma.tickets.count({
+        where: { id_trabajador: idTrabajador, estado: tickets_estado.Cerrado },
+      }),
+    ]);
+
+    return ClienteTrabajadorMapper.toVolumenTickets(
+      {
+        days,
+        creadosAt: creados.map((t) => t.created_at),
+        registradosMes,
+        enAtencionActiva,
+        cerradosTotal,
+      },
+      ahora,
+    );
+  }
+
+  async getClienteTrabajadorAvisos(idTrabajador: number): Promise<ClienteAvisoImportante[]> {
+    const tickets = await this.prisma.tickets.findMany({
+      where: {
+        id_trabajador: idTrabajador,
+        OR: [
+          { estado: { in: ESTADOS_AVISO } },
+          { estado: tickets_estado.En_Progreso, id_soporte: { not: null } },
+        ],
+      },
+      orderBy: { updated_at: 'desc' },
+      take: MAX_AVISOS_CLIENTE,
+      select: {
+        id_tickets: true,
+        pin: true,
+        asunto: true,
+        estado: true,
+        updated_at: true,
+        usuarios_tickets_id_soporteTousuarios: { select: NOMBRE_USUARIO_SELECT },
+        citas_soporte: citaVigenteSelect,
+      },
+    });
+
+    return ClienteTrabajadorMapper.toAvisos(tickets);
   }
 }
