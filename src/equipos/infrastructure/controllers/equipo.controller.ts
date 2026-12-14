@@ -92,21 +92,25 @@ export class EquipoController {
   @Get()
   @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiFindAllEquiposSwagger()
-  async findAll(@Query() query: GetEquiposQueryDto) {
-    const { data, ...meta } = await this.getEquiposUseCase.execute(query);
+  async findAll(
+    @Query() query: GetEquiposQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const { data, ...meta } = await this.getEquiposUseCase.execute(query, user);
     return {
       message: 'Equipos obtenidos exitosamente',
       data: { data, meta },
     };
   }
 
-  // Debe declararse antes de `@Get(':id')`; si no, "options" se interpretaría
-  // como un id.
   @Get('options')
   @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiGetEquipoOptionsSwagger()
-  async getEquipoOptions(@Query() query: GetEquipoOptionsQueryDto) {
-    const data = await this.getEquipoOptionsUseCase.execute(query);
+  async getEquipoOptions(
+    @Query() query: GetEquipoOptionsQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const data = await this.getEquipoOptionsUseCase.execute(query, user);
     return { message: 'Opciones de equipos obtenidas exitosamente', data };
   }
 

@@ -30,12 +30,13 @@ import {
   ApiPonerEnCaminoCitaSwagger,
   ApiReprogramarCitaSwagger,
 } from '../docs/citas-soporte.swagger';
-import { JwtAuthGuard } from '@/auth/infrastructure/guards/jwt-auth.guard';
+import { JwtAuthGuard, JwtPayload } from '@/auth/infrastructure/guards/jwt-auth.guard';
 import { RoleGuard } from '@/auth/infrastructure/guards/role.guard';
 import { Roles } from '@/auth/infrastructure/decorators/roles.decorator';
 import { RolEnum } from '@/auth/domain/enums/rol.enum';
 import { CitaSoporteFilterDto } from '../dto/cita-soporte-filter.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '@/auth/infrastructure/decorators/current-user.decorator';
 
 @ApiTags('Citas de Soporte')
 @ApiBearerAuth('access-token')
@@ -53,13 +54,21 @@ export class CitasSoporteController {
   ) {}
 
   @Get()
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
+  @Roles(
+    RolEnum.ADMINISTRADOR,
+    RolEnum.SOPORTE_INSITU,
+    RolEnum.SOPORTE_TECNICO,
+    RolEnum.CLIENTE_TRABAJADOR,
+  )
   @ApiGetCitasSwagger()
   async findAll(@Query() query: CitaSoporteFilterDto) {
     const {
       search,
       id_cliente,
       id_sucursal,
+      soporte_tecnico,
+      soporte_insitu,
+      cliente_trabajador,
       estado,
       fecha_programada,
       page,
@@ -70,6 +79,9 @@ export class CitasSoporteController {
       search,
       id_cliente,
       id_sucursal,
+      soporte_tecnico,
+      soporte_insitu,
+      cliente_trabajador,
       estado,
       fecha_programada,
       page,
@@ -89,10 +101,18 @@ export class CitasSoporteController {
   }
 
   @Get(':id')
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
+  @Roles(
+    RolEnum.ADMINISTRADOR,
+    RolEnum.SOPORTE_INSITU,
+    RolEnum.SOPORTE_TECNICO,
+    RolEnum.CLIENTE_TRABAJADOR,
+  )
   @ApiGetCitaDetalleSwagger()
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.findByCitaDetalleUseCase.execute(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const data = await this.findByCitaDetalleUseCase.execute(id, user);
     return {
       message: 'Cita de soporte obtenida exitosamente',
       data,

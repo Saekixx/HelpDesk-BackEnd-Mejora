@@ -39,10 +39,10 @@ export interface EquipoRepositoryPort {
   findDetailById(id: number): Promise<EquipoDetail | null>;
 
   // Opciones ligeras para selectores (GET /equipos/options): solo equipos
-  // activos, con filtros opcionales por cliente, sucursal, área, estado y
-  // búsqueda parcial, ordenados por nombre.
+  // activos, con filtros opcionales por cliente, sucursal, área, estado,
+  // trabajador y búsqueda parcial, ordenados por nombre.
   getEquipoOptions(
-    filters?: GetEquipoOptionsFilterDto,
+    filters?: GetEquipoOptionsFilterDto & { id_trabajador?: number },
   ): Promise<EquipoOptionItem[]>;
 
   // Conteos de equipos activos para las tarjetas KPI del inventario

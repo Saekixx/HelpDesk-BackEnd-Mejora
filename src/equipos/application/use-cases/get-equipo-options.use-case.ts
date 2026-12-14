@@ -4,7 +4,9 @@ import {
   EQUIPO_REPOSITORY,
   EquipoRepositoryPort,
 } from '@/equipos/domain/ports/equipo.repository.port';
+import { RolEnum } from '@/auth/domain/enums/rol.enum';
 import { Inject, Injectable } from '@nestjs/common';
+import { EquipoSolicitanteContext } from './get-equipos.use-case';
 
 @Injectable()
 export class GetEquipoOptionsUseCase {
@@ -13,11 +15,24 @@ export class GetEquipoOptionsUseCase {
     private readonly equipoRepository: EquipoRepositoryPort,
   ) {}
 
-  // Opciones ligeras de equipos activos para selectores en cascada. Los filtros
-  // son opcionales y se aplican en el repositorio.
+  // Opciones ligeras de equipos activos para selectores en cascada. Si el
+  // solicitante es CLIENTE_TRABAJADOR, se restringe a sus propios equipos.
   async execute(
     filters?: GetEquipoOptionsFilterDto,
+    solicitante?: EquipoSolicitanteContext,
   ): Promise<EquipoOptionItem[]> {
-    return this.equipoRepository.getEquipoOptions(filters);
+    const esClienteTrabajador =
+      solicitante?.role === RolEnum.CLIENTE_TRABAJADOR;
+
+    const scopedFilters: GetEquipoOptionsFilterDto & {
+      id_trabajador?: number;
+    } = {
+      ...(filters || {}),
+      ...(esClienteTrabajador && solicitante?.sub
+        ? { id_trabajador: Number(solicitante.sub) }
+        : {}),
+    };
+
+    return this.equipoRepository.getEquipoOptions(scopedFilters);
   }
 }

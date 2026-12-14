@@ -96,7 +96,9 @@ export type PrismaEquipoDetalleCompleto = Prisma.equiposGetPayload<{
 export class EquipoPrismaRepository implements EquipoRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(filters: GetEquiposFilterDto): Promise<PaginatedEquiposResult> {
+  async findAll(
+    filters: GetEquiposFilterDto & { id_trabajador?: number },
+  ): Promise<PaginatedEquiposResult> {
     const {
       page = 1,
       limit = 10,
@@ -106,7 +108,17 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
       id_cliente,
       id_sucursal,
       id_area,
+      id_trabajador,
     } = filters;
+
+    const filtroAsignacion: Prisma.equiposWhereInput['id_trabajador'] =
+      id_trabajador !== undefined
+        ? id_trabajador
+        : asignacion
+          ? asignacion === AsignacionEquipo.ASIGNADOS
+            ? { not: null }
+            : null
+          : undefined;
 
     // En MySQL `contains` ya ignora mayúsculas según la collation (`mode` no
     // es soportado).
@@ -114,11 +126,10 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
       ...(id_cliente !== undefined && { id_cliente }),
       ...(id_sucursal !== undefined && { id_sucursal }),
       ...(id_area !== undefined && { id_area }),
-      ...(estado && { estado }),
-      ...(asignacion && {
-        id_trabajador:
-          asignacion === AsignacionEquipo.ASIGNADOS ? { not: null } : null,
+      ...(filtroAsignacion !== undefined && {
+        id_trabajador: filtroAsignacion,
       }),
+      ...(estado && { estado }),
       ...(search && {
         OR: [
           { nombre_equipo: { contains: search } },
@@ -903,15 +914,23 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
   // listan), filtros opcionales combinables y solo las columnas necesarias.
   // En MySQL `contains` ya ignora mayúsculas según la collation.
   async getEquipoOptions(
-    filters: GetEquipoOptionsFilterDto = {},
+    filters: GetEquipoOptionsFilterDto & { id_trabajador?: number } = {},
   ): Promise<EquipoOptionItem[]> {
-    const { id_cliente, id_sucursal, id_area, estado, search } = filters;
+    const {
+      id_cliente,
+      id_sucursal,
+      id_area,
+      id_trabajador,
+      estado,
+      search,
+    } = filters;
 
     const where: Prisma.equiposWhereInput = {
       is_active: true,
       ...(id_cliente !== undefined && { id_cliente }),
       ...(id_sucursal !== undefined && { id_sucursal }),
       ...(id_area !== undefined && { id_area }),
+      ...(id_trabajador !== undefined && { id_trabajador }),
       ...(estado && { estado }),
       ...(search && {
         OR: [
