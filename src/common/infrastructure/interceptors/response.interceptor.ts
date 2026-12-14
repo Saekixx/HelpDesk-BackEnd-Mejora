@@ -13,6 +13,8 @@ export interface ApiResponse<T> {
   status: number;
   message: string;
   data: T | null;
+  // Paginación u otra metadata que el controller devuelva junto a `data`.
+  meta?: Record<string, unknown>;
 }
 
 // ResponseInterceptor es un interceptor que se encarga de transformar la respuesta de los controladores
@@ -51,10 +53,19 @@ export class ResponseInterceptor<T> implements NestInterceptor<
           'message' in result &&
           'data' in result
         ) {
+          const wrapped = result as {
+            message: string;
+            data: T | null;
+            meta?: Record<string, unknown>;
+          };
           return {
             status: statusCode,
-            message: result.message,
-            data: result.data,
+            message: wrapped.message,
+            data: wrapped.data,
+            // Se conserva `meta` (p. ej. page/limit/total/totalPages) cuando el
+            // controller lo devuelve; antes se descartaba y la paginación del
+            // frontend caía a valores por defecto.
+            ...(wrapped.meta !== undefined ? { meta: wrapped.meta } : {}),
           };
         }
 

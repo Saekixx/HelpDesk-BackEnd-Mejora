@@ -8,6 +8,7 @@ import {
   ApiBody,
   ApiExtraModels,
   getSchemaPath,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { CreateHardwareRequestDto } from '../dtos/create-hardware.request.dto';
 import { UpdateHardwareRequestDto } from '../dtos/update-hardware.request.dto';
@@ -114,18 +115,12 @@ const HARDWARE_LISTADO_EJEMPLO = [
 // Opciones de hardware para selectores y autocompletados (sin paginación).
 const HARDWARE_OPCIONES_EJEMPLO = [
   {
-    id_hardware: 8,
-    numero_serie: 'SN-5521800417',
-    marca_modelo: 'Samsung 980 Pro 1TB',
-    tipo_componente: 'ALMACENAMIENTO_SSD',
-    estado: 'DISPONIBLE',
-  },
-  {
-    id_hardware: 11,
-    numero_serie: 'SN-1100234988',
-    marca_modelo: 'Kingston Fury 16GB',
-    tipo_componente: 'MEMORIA_RAM',
-    estado: 'DISPONIBLE',
+    id_hardware: 9,
+    numero_serie: 'SN-7730019284',
+    marca_modelo: 'Intel Core i7-12700',
+    tipo_componente: 'PROCESADOR',
+    estado: 'EN_MANTENIMIENTO',
+    id_equipo_actual: 15,
   },
 ];
 
@@ -179,7 +174,29 @@ export const ApiGetHardwareOptionsSwagger = () =>
     ApiOperation({
       summary: 'Obtener opciones reducidas de hardware para selectores',
       description:
-        'Retorna un arreglo plano (sin paginación) con `id_hardware`, `numero_serie`, `marca_modelo`, `tipo_componente` y `estado` (claves del enum), ordenado por marca/modelo. Filtros opcionales: `estado` (ej. DISPONIBLE para elegir hardware a instalar), `tipo_componente` e `id_equipo_actual` (hardware instalado en un equipo). `estado` y `tipo_componente` aceptan la clave o la etiqueta, sin distinguir mayúsculas.',
+        'Retorna un arreglo plano (sin paginación) con `id_hardware`, `numero_serie`, `marca_modelo`, `tipo_componente`, `estado` (clave del enum) e `id_equipo_actual`, ordenado por marca/modelo. Si no se indica `estado`, filtra por defecto los componentes en `EN_MANTENIMIENTO` (`En Mantenimiento`). Filtros opcionales adicionales: `tipo_componente` e `id_equipo_actual`.',
+    }),
+    ApiQuery({
+      name: 'estado',
+      required: false,
+      type: String,
+      example: 'EN_MANTENIMIENTO',
+      description:
+        'Estado del hardware (por defecto EN_MANTENIMIENTO si se omite)',
+    }),
+    ApiQuery({
+      name: 'tipo_componente',
+      required: false,
+      type: String,
+      example: 'MEMORIA_RAM',
+      description: 'Tipo de componente de hardware',
+    }),
+    ApiQuery({
+      name: 'id_equipo_actual',
+      required: false,
+      type: Number,
+      example: 1,
+      description: 'ID del equipo al que está asignado actualmente el hardware',
     }),
     ApiResponse({
       status: HttpStatus.OK,
@@ -197,17 +214,22 @@ export const ApiGetHardwareOptionsSwagger = () =>
             items: {
               type: 'object',
               properties: {
-                id_hardware: { type: 'number', example: 8 },
-                numero_serie: { type: 'string', example: 'SN-5521800417' },
+                id_hardware: { type: 'number', example: 9 },
+                numero_serie: { type: 'string', example: 'SN-7730019284' },
                 marca_modelo: {
                   type: 'string',
-                  example: 'Samsung 980 Pro 1TB',
+                  example: 'Intel Core i7-12700',
                 },
                 tipo_componente: {
                   type: 'string',
-                  example: 'ALMACENAMIENTO_SSD',
+                  example: 'PROCESADOR',
                 },
-                estado: { type: 'string', example: 'DISPONIBLE' },
+                estado: { type: 'string', example: 'EN_MANTENIMIENTO' },
+                id_equipo_actual: {
+                  type: 'number',
+                  nullable: true,
+                  example: 15,
+                },
               },
             },
           },

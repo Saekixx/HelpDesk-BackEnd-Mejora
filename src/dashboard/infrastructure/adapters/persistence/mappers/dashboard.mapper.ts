@@ -5,6 +5,99 @@ import {
   CitaHoySummary, 
   AlertaLicencia 
 } from '../../../../domain/entities/admin-dashboard-metrics.entity';
+import {
+  SoporteCitaEstado,
+  SoporteColaTicketItem,
+  SoporteDerivacionInSituItem,
+  SoporteFlujoSemanal,
+  SoporteTicketEstado,
+} from '../../../../domain/entities/soporte-remoto-dashboard.entity';
+import {
+  SoporteInsituColaCitaItem,
+  SoporteInsituFlujoSemanal,
+} from '../../../../domain/entities/soporte-insitu-dashboard.entity';
+import {
+  buildDayWindow,
+  countByLocalDay,
+  formatDbDate,
+  formatDbTime,
+  formatFranjaHoraria,
+} from '../helpers/dashboard-date.helpers';
+
+// Resultados crudos de Prisma (solo los campos que consume cada mapeo)
+export interface SoporteColaTicketRaw {
+  id_tickets: number;
+  pin: string;
+  asunto: string;
+  estado: string | null;
+  es_software: boolean | null;
+  id_equipo: number;
+  created_at: Date | null;
+  updated_at: Date | null;
+  equipos: {
+    nombre_equipo: string | null;
+    num_serie: string | null;
+    marca_modelo: string | null;
+    tipo: string;
+    clientes: { nombre_principal: string } | null;
+    sucursales: { nombre_sucursal: string } | null;
+  };
+}
+
+export interface SoporteDerivacionRaw {
+  id_cita: number;
+  id_ticket: number;
+  fecha_programada: Date;
+  hora_inicio: Date;
+  hora_fin: Date | null;
+  estado: string | null;
+  observaciones: string | null;
+  tickets: { pin: string; asunto: string; estado: string | null };
+  sucursales: { nombre_sucursal: string };
+  usuarios: { nombre: string; apellido: string };
+}
+
+export interface SoporteFlujoRaw {
+  days: number;
+  asignadosAt: (Date | null)[];
+  cerradosAt: (Date | null)[];
+  derivadosInSituTotal: number;
+}
+
+// Fila cruda que devuelve el select de la cola insitu en el repositorio:
+// así se ve la cita de Prisma antes de convertirla a la entidad del front.
+export interface SoporteInsituCitaRaw {
+  id_cita: number;
+  id_ticket: number;
+  fecha_programada: Date;
+  hora_inicio: Date;
+  hora_fin: Date | null;
+  estado: string | null;
+  observaciones: string | null;
+  tickets: {
+    pin: string;
+    asunto: string;
+    estado: string | null;
+    equipos: {
+      id_equipo: number;
+      nombre_equipo: string | null;
+      num_serie: string | null;
+      marca_modelo: string | null;
+      tipo: string;
+    };
+  };
+  sucursales: {
+    nombre_sucursal: string;
+    direccion: string;
+    clientes: { nombre_principal: string } | null;
+  };
+}
+
+export interface SoporteInsituFlujoRaw {
+  days: number;
+  asignadasAt: (Date | null)[];
+  completadasAt: (Date | null)[];
+}
 
 export class DashboardMapper {
   
@@ -95,5 +188,119 @@ export class DashboardMapper {
       },
       alertasLicencias,
     });
+  }
+
+  // ---------- Dashboard Soporte Remoto ----------
+
+  private static contextoEtiqueta(raw: SoporteColaTicketRaw): string | undefined {
+    if (raw.estado === 'Reabierto') return 'Ticket reabierto';
+    if (raw.estado === 'En_Espera_Repuesto') return 'Esperando repuesto';
+    if (raw.es_software) return 'Software';
+    return undefined;
+  }
+
+  public static toSoporteColaTicketItem(raw: SoporteColaTicketRaw): SoporteColaTicketItem {
+    const { equipos } = raw;
+
+    return {
+      idTicket: raw.id_tickets,
+      pin: raw.pin,
+      asunto: raw.asunto,
+      estado: (raw.estado ?? 'Pendiente') as SoporteTicketEstado,
+      clienteNombre: equipos.clientes?.nombre_principal ?? 'Sin cliente',
+      sucursalNombre: equipos.sucursales?.nombre_sucursal ?? 'Sin sucursal',
+      equipoCodigo: equipos.nombre_equipo ?? equipos.num_serie ?? `EQ-${raw.id_equipo}`,
+      equipoModelo: equipos.marca_modelo ?? equipos.tipo,
+      createdAt: raw.created_at,
+      updatedAt: raw.updated_at,
+      contextoEtiqueta: DashboardMapper.contextoEtiqueta(raw),
+    };
+  }
+
+  public static toSoporteDerivacionInSituItem(
+    raw: SoporteDerivacionRaw,
+  ): SoporteDerivacionInSituItem {
+    return {
+      idCita: raw.id_cita,
+      idTicket: raw.id_ticket,
+      pin: raw.tickets.pin,
+      asunto: raw.tickets.asunto,
+      sucursalNombre: raw.sucursales.nombre_sucursal,
+      estadoTicket: (raw.tickets.estado ?? 'Pendiente') as SoporteTicketEstado,
+      estadoCita: (raw.estado ?? 'Pendiente') as SoporteCitaEstado,
+      tecnicoInSituNombre: `${raw.usuarios.nombre} ${raw.usuarios.apellido}`.trim(),
+      fechaProgramada: formatDbDate(raw.fecha_programada),
+      franjaHoraria: formatFranjaHoraria(raw.hora_inicio, raw.hora_fin),
+      observaciones: raw.observaciones ?? undefined,
+    };
+  }
+
+  public static toSoporteFlujoSemanal(raw: SoporteFlujoRaw, today = new Date()): SoporteFlujoSemanal {
+    const asignadosPorDia = countByLocalDay(raw.asignadosAt);
+    const cerradosPorDia = countByLocalDay(raw.cerradosAt);
+
+    const dias = buildDayWindow(raw.days, today).map(({ fecha, dia }) => ({
+      fecha,
+      dia,
+      asignados: asignadosPorDia.get(fecha) ?? 0,
+      cerrados: cerradosPorDia.get(fecha) ?? 0,
+    }));
+
+    return {
+      asignadosSemana: dias.reduce((total, d) => total + d.asignados, 0),
+      cerradosSemana: dias.reduce((total, d) => total + d.cerrados, 0),
+      derivadosInSituTotal: raw.derivadosInSituTotal,
+      dias,
+    };
+  }
+
+  // ---------- Dashboard Soporte Insitu ----------
+
+  // Convierte una cita vigente (con su ticket, sucursal y equipo) en el ítem
+  // que consume la agenda del front: fecha/franja vienen de las columnas @db.Date/@db.Time
+  // (UTC, por eso formatDbDate/formatDbTime) y código/modelo del equipo tienen fallback.
+  public static toSoporteInsituColaCitaItem(raw: SoporteInsituCitaRaw): SoporteInsituColaCitaItem {
+    const horaInicio = formatDbTime(raw.hora_inicio);
+    const equipo = raw.tickets.equipos;
+
+    return {
+      idCita: raw.id_cita,
+      idTicket: raw.id_ticket,
+      pin: raw.tickets.pin,
+      asunto: raw.tickets.asunto,
+      estadoTicket: (raw.tickets.estado ?? 'Pendiente') as SoporteTicketEstado,
+      estadoCita: (raw.estado ?? 'Pendiente') as SoporteCitaEstado,
+      fechaProgramada: formatDbDate(raw.fecha_programada),
+      franjaHoraria: raw.hora_fin ? `${horaInicio} - ${formatDbTime(raw.hora_fin)}` : horaInicio,
+      sucursalNombre: raw.sucursales.nombre_sucursal,
+      sucursalDireccion: raw.sucursales.direccion,
+      clienteNombre: raw.sucursales.clientes?.nombre_principal ?? 'Sin cliente',
+      equipoCodigo: equipo.nombre_equipo ?? equipo.num_serie ?? `EQ-${equipo.id_equipo}`,
+      equipoModelo: equipo.marca_modelo ?? equipo.tipo,
+      observaciones: raw.observaciones ?? undefined,
+    };
+  }
+
+  // Agrupa los timestamps de asignadas/completadas por día local y genera la serie
+  // completa de la ventana (días sin actividad en 0) que usa el gráfico del front.
+  public static toSoporteInsituFlujoSemanal(
+    raw: SoporteInsituFlujoRaw,
+    today = new Date(),
+  ): SoporteInsituFlujoSemanal {
+    const asignadasPorDia = countByLocalDay(raw.asignadasAt);
+    const completadasPorDia = countByLocalDay(raw.completadasAt);
+
+    const dias = buildDayWindow(raw.days, today).map(({ fecha, dia }) => ({
+      fecha,
+      dia,
+      asignadas: asignadasPorDia.get(fecha) ?? 0,
+      completadas: completadasPorDia.get(fecha) ?? 0,
+    }));
+
+    return {
+      asignadasSemana: dias.reduce((total, d) => total + d.asignadas, 0),
+      completadasSemana: dias.reduce((total, d) => total + d.completadas, 0),
+      dias,
+    };
   }
 }

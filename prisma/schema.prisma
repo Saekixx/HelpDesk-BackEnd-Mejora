@@ -69,6 +69,8 @@ model sucursales {
   telefono        String    @db.VarChar(20)
   direccion       String    @db.VarChar(255)
   correo          String    @db.VarChar(255)
+  latitud         Decimal?        @db.Decimal(10, 8)
+  longitud        Decimal?        @db.Decimal(11, 8)
   is_principal    Boolean?  @default(false)
   id_cliente      Int?
   id_zona         Int?
@@ -176,6 +178,7 @@ model equipos {
   id_cliente        Int?
   id_sucursal       Int?
   id_area           Int?
+  observaciones     String?           @db.Text
   is_active         Boolean?          @default(true)
   created_at        DateTime?         @default(now()) @db.DateTime(0)
   updated_at        DateTime?         @default(now()) @db.DateTime(0)
@@ -219,6 +222,7 @@ model hardware {
 model registro_hardware {
   id_RH             Int       @id @default(autoincrement())
   fecha_instalacion DateTime  @default(now()) @db.DateTime(0)
+  motivo_instalacion String?  @db.Text
   fecha_retiro      DateTime? @db.DateTime(0)
   motivo_retiro     String?   @db.Text
   salud_smart       String?   @db.VarChar(100)

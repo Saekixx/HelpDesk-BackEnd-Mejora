@@ -15,6 +15,12 @@ import { SOFT_LOCK_REPOSITORY } from './domain/port/soft-lock.repository.port';
 import { CitasSoporteController } from './infrastructure/controller/citas-soporte.controller';
 import { SoftLockController } from './infrastructure/controller/softLock.controller';
 import { AutoAssignInsituUseCase } from './application/use-case/citas/auto-assign-insitu.use-case';
+import { GetCitasUseCase } from './application/use-case/citas/get-citas.use-case';
+import { FindByCitaDetalleUseCase } from './application/use-case/citas/find-by-cita-detalle.use-case';
+import { ReprogramarCitaUseCase } from './application/use-case/citas/reprogramar-cita.use-case';
+import { PonerEnCaminoCitaUseCase } from './application/use-case/citas/poner-en-camino-cita.use-case';
+import { CompletarCitaUseCase } from './application/use-case/citas/completar-cita.use-case';
+import { CancelarCitaUseCase } from './application/use-case/citas/cancelar-cita.use-case';
 
 @Module({
   imports: [
@@ -30,6 +36,12 @@ import { AutoAssignInsituUseCase } from './application/use-case/citas/auto-assig
     // Casos de Uso Citas
     CreateCitaAndDerivateTicketUseCase,
     AutoAssignInsituUseCase,
+    FindByCitaDetalleUseCase,
+    GetCitasUseCase,
+    CancelarCitaUseCase,
+    CompletarCitaUseCase,
+    PonerEnCaminoCitaUseCase,
+    ReprogramarCitaUseCase,
 
     // Casos de Uso SoftLock
     CreateSoftLockUseCase,

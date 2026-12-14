@@ -32,27 +32,28 @@ export class AutoAssignPendingTicketsUseCase {
     private readonly userRepository: UserRepositoryPort,
   ) {}
   async execute(): Promise<TicketAsignadoDto[]> {
-    const UMBLAR_MINUTOS = 2;
-    const ticketsAsignados: TicketAsignadoDto[] = [];
+    const UMBLAR_MINUTOS = 2; // Umbral de tiempo en minutos para considerar un ticket como pendiente para autoasignación
+    const ticketsAsignados: TicketAsignadoDto[] = []; // Array para almacenar los tickets que se asignaron con éxito
 
+    // Buscamos tickets pendientes que superen el umbral de tiempo
     const ticketsPendientes =
       await this.ticketRepository.findPendientesParaAutoAsignacion(
         UMBLAR_MINUTOS,
       );
 
-    if (ticketsPendientes.length === 0) {
-      return []; // Si no hay nada, retorna un array vacío sin romper nada
-    }
-
+    // Si no hay tickets pendientes, retornamos un array vacío
+    if (ticketsPendientes.length === 0) return []; 
+    
+    // Buscamos técnicos remotos disponibles con su carga de trabajo actual
     const tecnicosRemotos =
       await this.userRepository.findRemoteTechniciansWithWorkload(
         UserRole.SOPORTE_TECNICO,
       );
 
-    if (tecnicosRemotos.length === 0) {
-      return [];
-    }
-
+    // Si no hay técnicos remotos disponibles, retornamos un array vacío
+    if (tecnicosRemotos.length === 0) return [];
+    
+    // Iteramos sobre cada ticket pendiente para asignarlo al técnico con menor carga de trabajo
     for (const ticket of ticketsPendientes) {
       const ticketId = ticket.id_tickets;
 

@@ -57,11 +57,33 @@ export const ApiFindAllSoftwareSwagger = () =>
 export const ApiGetSoftwareOptionsSwagger = () =>
   applyDecorators(
     ApiOperation({
-      summary: 'Obtener opciones reducidas de software para selectores',
+      summary:
+        'Obtener opciones reducidas de software disponibles por sucursal',
+      description:
+        'Retorna el listado de software activo de una sucursal específica (`id_sucursal`). Por defecto (`solo_disponibles = true`) filtra únicamente el software que aún no ha superado su límite de equipos.',
+    }),
+    ApiQuery({
+      name: 'id_sucursal',
+      required: true,
+      type: Number,
+      example: 1,
+      description: 'ID de la sucursal para consultar el software disponible',
+    }),
+    ApiQuery({
+      name: 'solo_disponibles',
+      required: false,
+      type: Boolean,
+      example: true,
+      description:
+        'Si es true (por defecto), excluye el software que ya alcanzó o superó su límite de equipos',
     }),
     ApiResponse({
       status: HttpStatus.OK,
       description: 'Opciones de software obtenidas exitosamente.',
+    }),
+    ApiResponse({
+      status: HttpStatus.BAD_REQUEST,
+      description: 'Parámetros de consulta inválidos o id_sucursal faltante.',
     }),
   );
 

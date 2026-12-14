@@ -6,7 +6,6 @@ import {
   ParseIntPipe,
   Patch,
   Post,
-  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -14,16 +13,34 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { GetEquiposUseCase } from '@/equipos/application/use-cases/get-equipos.use-case';
 import { GetEquipoByIdUseCase } from '@/equipos/application/use-cases/get-equipo-by-id.use-case';
 import { CreateEquipoUseCase } from '@/equipos/application/use-cases/create-equipo.use-case';
-import { UpdateEquipoUseCase } from '@/equipos/application/use-cases/update-equipo.use-case';
-import { ToggleStatusEquipoUseCase } from '@/equipos/application/use-cases/toggle-status-equipo.use-case';
-import { AgregarComponenteEquipoUseCase } from '@/equipos/application/use-cases/agregar-componente-equipo.use-case';
-import { ReemplazarComponenteEquipoUseCase } from '@/equipos/application/use-cases/reemplazar-componente-equipo.use-case';
+import { CambiarEstadoEquipoUseCase } from '@/equipos/application/use-cases/cambiar-estado-equipo.use-case';
+import { LiberarEquipoUseCase } from '@/equipos/application/use-cases/liberar-equipo.use-case';
+import { AsignarEquipoUseCase } from '@/equipos/application/use-cases/asignar-equipo.use-case';
+import { MontarComponenteStockUseCase } from '@/equipos/application/use-cases/montar-componente-stock.use-case';
+import { RegistrarEInstalarComponenteUseCase } from '@/equipos/application/use-cases/registrar-e-instalar-componente.use-case';
+import { ReemplazarComponenteStockUseCase } from '@/equipos/application/use-cases/reemplazar-componente-stock.use-case';
+import { RegistrarEReemplazarComponenteUseCase } from '@/equipos/application/use-cases/registrar-e-reemplazar-componente.use-case';
+import { AsignarSoftwareStockUseCase } from '@/equipos/application/use-cases/asignar-software-stock.use-case';
+import { RegistrarYAsignarSoftwareUseCase } from '@/equipos/application/use-cases/registrar-y-asignar-software.use-case';
+import { ReemplazarSoftwareStockUseCase } from '@/equipos/application/use-cases/reemplazar-software-stock.use-case';
+import { RegistrarYReemplazarSoftwareUseCase } from '@/equipos/application/use-cases/registrar-y-reemplazar-software.use-case';
 import { GetEquiposQueryDto } from '../dtos/get-equipos-query.dto';
+import { GetEquipoOptionsQueryDto } from '../dtos/get-equipo-options-query.dto';
 import { CreateEquipoHttpDto } from '../dtos/create-equipo-http.dto';
-import { UpdateEquipoHttpDto } from '../dtos/update-equipo-http.dto';
-import { AgregarComponenteHttpDto } from '../dtos/agregar-componente-http.dto';
-import { ReemplazarComponenteHttpDto } from '../dtos/reemplazar-componente-http.dto';
-import { JwtAuthGuard } from '@/auth/infrastructure/guards/jwt-auth.guard';
+import { AsignarEquipoHttpDto } from '../dtos/asignar-equipo-http.dto';
+import { MontarComponenteStockHttpDto } from '../dtos/montar-componente-stock-http.dto';
+import { RegistrarInstalarComponenteHttpDto } from '../dtos/registrar-instalar-componente-http.dto';
+import { ReemplazarComponenteStockHttpDto } from '../dtos/reemplazar-componente-stock-http.dto';
+import { RegistrarReemplazarComponenteHttpDto } from '../dtos/registrar-reemplazar-componente-http.dto';
+import { AsignarSoftwareStockHttpDto } from '../dtos/asignar-software-stock-http.dto';
+import { RegistrarAsignarSoftwareHttpDto } from '../dtos/registrar-asignar-software-http.dto';
+import { ReemplazarSoftwareStockHttpDto } from '../dtos/reemplazar-software-stock-http.dto';
+import { RegistrarReemplazarSoftwareHttpDto } from '../dtos/registrar-reemplazar-software-http.dto';
+import {
+  JwtAuthGuard,
+  JwtPayload,
+} from '@/auth/infrastructure/guards/jwt-auth.guard';
+import { CurrentUser } from '@/auth/infrastructure/decorators/current-user.decorator';
 import { RoleGuard } from '@/auth/infrastructure/guards/role.guard';
 import { Roles } from '@/auth/infrastructure/decorators/roles.decorator';
 import { RolEnum } from '@/auth/domain/enums/rol.enum';
@@ -31,13 +48,22 @@ import {
   ApiFindAllEquiposSwagger,
   ApiFindEquipoByIdSwagger,
   ApiCreateEquipoSwagger,
-  ApiUpdateEquipoSwagger,
-  ApiToggleEquipoStatusSwagger,
-  ApiAgregarComponenteEquipoSwagger,
-  ApiReemplazarComponenteEquipoSwagger,
+  ApiCambiarEstadoEquipoSwagger,
+  ApiLiberarEquipoSwagger,
+  ApiAsignarEquipoSwagger,
+  ApiMontarComponenteStockSwagger,
+  ApiRegistrarEInstalarComponenteSwagger,
+  ApiReemplazarComponenteStockSwagger,
+  ApiRegistrarEReemplazarComponenteSwagger,
+  ApiAsignarSoftwareStockSwagger,
+  ApiRegistrarYAsignarSoftwareSwagger,
+  ApiReemplazarSoftwareStockSwagger,
+  ApiRegistrarYReemplazarSoftwareSwagger,
   ApiGetEquipoOptionsSwagger,
+  ApiGetEquipoEstadisticasSwagger,
 } from '../docs/equipo.swagger';
 import { GetEquipoOptionsUseCase } from '@/equipos/application/use-cases/get-equipo-options.use-case';
+import { GetEquipoEstadisticasUseCase } from '@/equipos/application/use-cases/get-equipo-estadisticas.use-case';
 
 @ApiTags('Equipos')
 @ApiBearerAuth('access-token')
@@ -48,48 +74,67 @@ export class EquipoController {
     private readonly getEquiposUseCase: GetEquiposUseCase,
     private readonly getEquipoByIdUseCase: GetEquipoByIdUseCase,
     private readonly getEquipoOptionsUseCase: GetEquipoOptionsUseCase,
+    private readonly getEquipoEstadisticasUseCase: GetEquipoEstadisticasUseCase,
     private readonly createEquipoUseCase: CreateEquipoUseCase,
-    private readonly updateEquipoUseCase: UpdateEquipoUseCase,
-    private readonly toggleStatusEquipoUseCase: ToggleStatusEquipoUseCase,
-    private readonly agregarComponenteEquipoUseCase: AgregarComponenteEquipoUseCase,
-    private readonly reemplazarComponenteEquipoUseCase: ReemplazarComponenteEquipoUseCase,
+    private readonly cambiarEstadoEquipoUseCase: CambiarEstadoEquipoUseCase,
+    private readonly liberarEquipoUseCase: LiberarEquipoUseCase,
+    private readonly asignarEquipoUseCase: AsignarEquipoUseCase,
+    private readonly montarComponenteStockUseCase: MontarComponenteStockUseCase,
+    private readonly registrarEInstalarComponenteUseCase: RegistrarEInstalarComponenteUseCase,
+    private readonly reemplazarComponenteStockUseCase: ReemplazarComponenteStockUseCase,
+    private readonly registrarEReemplazarComponenteUseCase: RegistrarEReemplazarComponenteUseCase,
+    private readonly asignarSoftwareStockUseCase: AsignarSoftwareStockUseCase,
+    private readonly registrarYAsignarSoftwareUseCase: RegistrarYAsignarSoftwareUseCase,
+    private readonly reemplazarSoftwareStockUseCase: ReemplazarSoftwareStockUseCase,
+    private readonly registrarYReemplazarSoftwareUseCase: RegistrarYReemplazarSoftwareUseCase,
   ) {}
 
   @Get()
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiFindAllEquiposSwagger()
-  async findAll(@Query() query: GetEquiposQueryDto) {
-    const { data, ...meta } = await this.getEquiposUseCase.execute(query);
+  async findAll(
+    @Query() query: GetEquiposQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const { data, ...meta } = await this.getEquiposUseCase.execute(query, user);
     return {
       message: 'Equipos obtenidos exitosamente',
       data: { data, meta },
     };
   }
 
-  @Get('/options')
-  @Roles(
-    RolEnum.ADMINISTRADOR,
-    RolEnum.SOPORTE_INSITU,
-    RolEnum.SOPORTE_TECNICO,
-    RolEnum.CLIENTE_TRABAJADOR,
-  )
+  @Get('options')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiGetEquipoOptionsSwagger()
   async getEquipoOptions(
-    @Query('id_area') id_area?: number | undefined,
-    @Query('id_trabajador') id_trabajador?: number | undefined,
+    @Query() query: GetEquipoOptionsQueryDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    const data = await this.getEquipoOptionsUseCase.execute(
-      id_area ? Number(id_area) : undefined,
-      id_trabajador ? Number(id_trabajador) : undefined,
-    );
+    const data = await this.getEquipoOptionsUseCase.execute(query, user);
     return { message: 'Opciones de equipos obtenidas exitosamente', data };
   }
 
+  // Debe declararse antes de `@Get(':id')`; si no, "estadisticas" se
+  // interpretaría como un id y `ParseIntPipe` respondería 400.
+  @Get('estadisticas')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
+  @ApiGetEquipoEstadisticasSwagger()
+  async getEstadisticas() {
+    const data = await this.getEquipoEstadisticasUseCase.execute();
+    return {
+      message: 'Estadísticas del inventario de equipos obtenidas exitosamente',
+      data,
+    };
+  }
+
   @Get(':id')
-  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO)
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
   @ApiFindEquipoByIdSwagger()
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.getEquipoByIdUseCase.execute(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const data = await this.getEquipoByIdUseCase.execute(id, user);
     return { message: 'Equipo obtenido exitosamente', data };
   }
 
@@ -101,44 +146,172 @@ export class EquipoController {
     return { message: 'Equipo creado exitosamente', data };
   }
 
-  @Put(':id')
-  @Roles(RolEnum.ADMINISTRADOR)
-  @ApiUpdateEquipoSwagger()
-  async update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateEquipoHttpDto,
-  ) {
-    const data = await this.updateEquipoUseCase.execute(id, dto);
-    return { message: 'Equipo actualizado exitosamente', data };
-  }
-
-  @Patch(':id/toggle-status')
-  @Roles(RolEnum.ADMINISTRADOR)
-  @ApiToggleEquipoStatusSwagger()
-  async toggleStatus(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.toggleStatusEquipoUseCase.execute(id);
+  @Patch(':id/estado')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiCambiarEstadoEquipoSwagger()
+  async cambiarEstado(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.cambiarEstadoEquipoUseCase.execute(id);
     return { message: 'Estado del equipo actualizado exitosamente', data };
   }
 
-  @Post(':id/componentes')
-  @Roles(RolEnum.ADMINISTRADOR)
-  @ApiAgregarComponenteEquipoSwagger()
-  async agregarComponente(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: AgregarComponenteHttpDto,
-  ) {
-    const data = await this.agregarComponenteEquipoUseCase.execute(id, dto);
-    return { message: 'Componente agregado exitosamente', data };
+  @Patch(':id/liberar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiLiberarEquipoSwagger()
+  async liberar(@Param('id', ParseIntPipe) id: number) {
+    await this.liberarEquipoUseCase.execute(id);
+    return { message: 'Equipo liberado exitosamente', data: null };
   }
 
-  @Post(':id/componentes/reemplazar')
-  @Roles(RolEnum.ADMINISTRADOR)
-  @ApiReemplazarComponenteEquipoSwagger()
-  async reemplazarComponente(
+  @Patch(':id/asignar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiAsignarEquipoSwagger()
+  async asignar(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: ReemplazarComponenteHttpDto,
+    @Body() dto: AsignarEquipoHttpDto,
   ) {
-    const data = await this.reemplazarComponenteEquipoUseCase.execute(id, dto);
-    return { message: 'Componente reemplazado exitosamente', data };
+    await this.asignarEquipoUseCase.execute(id, dto);
+    return { message: 'Equipo asignado exitosamente', data: null };
+  }
+
+  // El técnico responsable del movimiento es el usuario autenticado que
+  // realiza la instalación (no se acepta en el body).
+  @Post(':id/componentes/montar-stock')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiMontarComponenteStockSwagger()
+  async montarComponenteStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: MontarComponenteStockHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.montarComponenteStockUseCase.execute(id, dto, user.sub);
+    return { message: 'Componente montado exitosamente', data: null };
+  }
+
+  @Post(':id/componentes/registrar-instalar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiRegistrarEInstalarComponenteSwagger()
+  async registrarEInstalarComponente(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RegistrarInstalarComponenteHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.registrarEInstalarComponenteUseCase.execute(id, dto, user.sub);
+    return {
+      message: 'Componente registrado e instalado exitosamente',
+      data: null,
+    };
+  }
+
+  // El técnico responsable del movimiento es el usuario autenticado que
+  // realiza el reemplazo (no se acepta en el body). `idHardwareActual` es el
+  // componente que sale del equipo.
+  @Post(':id/componentes/:idHardwareActual/reemplazar-stock')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiReemplazarComponenteStockSwagger()
+  async reemplazarComponenteStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idHardwareActual', ParseIntPipe) idHardwareActual: number,
+    @Body() dto: ReemplazarComponenteStockHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.reemplazarComponenteStockUseCase.execute(
+      id,
+      idHardwareActual,
+      dto,
+      user.sub,
+    );
+    return { message: 'Componente reemplazado exitosamente', data: null };
+  }
+
+  @Post(':id/componentes/:idHardwareActual/registrar-reemplazar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiRegistrarEReemplazarComponenteSwagger()
+  async registrarEReemplazarComponente(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idHardwareActual', ParseIntPipe) idHardwareActual: number,
+    @Body() dto: RegistrarReemplazarComponenteHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.registrarEReemplazarComponenteUseCase.execute(
+      id,
+      idHardwareActual,
+      dto,
+      user.sub,
+    );
+    return {
+      message: 'Componente registrado y reemplazado exitosamente',
+      data: null,
+    };
+  }
+
+  // El técnico responsable es el usuario autenticado que realiza la asignación
+  // (no se acepta en el body).
+  @Post(':id/software/asignar-stock')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiAsignarSoftwareStockSwagger()
+  async asignarSoftwareStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AsignarSoftwareStockHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.asignarSoftwareStockUseCase.execute(id, dto, user.sub);
+    return { message: 'Software asignado exitosamente', data: null };
+  }
+
+  @Post(':id/software/registrar-asignar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiRegistrarYAsignarSoftwareSwagger()
+  async registrarYAsignarSoftware(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RegistrarAsignarSoftwareHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.registrarYAsignarSoftwareUseCase.execute(id, dto, user.sub);
+    return {
+      message: 'Software registrado y asignado exitosamente',
+      data: null,
+    };
+  }
+
+  // El técnico responsable es el usuario autenticado que realiza el reemplazo
+  // (no se acepta en el body). `idSoftwareEquipos` es la asignación de
+  // software_equipos (la licencia instalada) que sale del equipo.
+  @Post(':id/software/:idSoftwareEquipos/reemplazar-stock')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiReemplazarSoftwareStockSwagger()
+  async reemplazarSoftwareStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idSoftwareEquipos', ParseIntPipe) idSoftwareEquipos: number,
+    @Body() dto: ReemplazarSoftwareStockHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.reemplazarSoftwareStockUseCase.execute(
+      id,
+      idSoftwareEquipos,
+      dto,
+      user.sub,
+    );
+    return { message: 'Licencia reemplazada exitosamente', data: null };
+  }
+
+  @Post(':id/software/:idSoftwareEquipos/registrar-reemplazar')
+  @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_TECNICO, RolEnum.SOPORTE_INSITU)
+  @ApiRegistrarYReemplazarSoftwareSwagger()
+  async registrarYReemplazarSoftware(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idSoftwareEquipos', ParseIntPipe) idSoftwareEquipos: number,
+    @Body() dto: RegistrarReemplazarSoftwareHttpDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.registrarYReemplazarSoftwareUseCase.execute(
+      id,
+      idSoftwareEquipos,
+      dto,
+      user.sub,
+    );
+    return {
+      message: 'Software registrado y licencia reemplazada exitosamente',
+      data: null,
+    };
   }
 }

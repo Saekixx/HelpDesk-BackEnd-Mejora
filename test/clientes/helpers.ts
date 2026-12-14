@@ -292,9 +292,9 @@ export function expectClientesGuards(
   methodName: string,
   roles: RolEnum[],
 ): void {
-  const handler = (controller.prototype as Record<string, Type<unknown>>)[
-    methodName
-  ];
+  const handler = (
+    controller.prototype as unknown as Record<string, Type<unknown>>
+  )[methodName];
 
   expect(Reflect.getMetadata(GUARDS_METADATA, controller)).toEqual([
     JwtAuthGuard,

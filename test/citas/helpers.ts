@@ -91,6 +91,8 @@ export interface CitaRepositoryMock {
   findByTicketId: Mock;
   findByTecnicoAndFecha: Mock;
   hasAppointment: Mock;
+  findAllWithFilters: Mock;
+  findDetailById: Mock;
 }
 
 export interface SoftLockRepositoryMock {
@@ -114,6 +116,8 @@ export function createCitasRepositoryMocks(): CitasRepositoryMocks {
       findByTicketId: vi.fn(),
       findByTecnicoAndFecha: vi.fn(),
       hasAppointment: vi.fn(),
+      findAllWithFilters: vi.fn(),
+      findDetailById: vi.fn(),
     },
     softLockRepository: {
       findByToken: vi.fn(),
