@@ -404,30 +404,6 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
         where: {
           id_trabajador: idTrabajador,
           estado: tickets_estado.Cerrado,
-  // KPIs del insitu: 3 counts en paralelo sobre `citas_soporte` del técnico.
-  // - citasHoy: vigentes programadas para hoy (fecha_programada entre hoy y mañana).
-  // - enCamino: las que tiene en curso ahora (sin filtro de fecha, como ticketsAbiertos en el remoto).
-  // - completadasEstaSemana: completadas desde el lunes local (se imputan por updated_at).
-  async getSoporteInsituKpis(idTecnico: number): Promise<SoporteInsituKpis> {
-    const hoy = startOfDay(new Date());
-    const manana = addDays(hoy, 1);
-    const inicioSemana = startOfWeek(new Date());
-
-    const [citasHoy, enCamino, completadasEstaSemana] = await Promise.all([
-      this.prisma.citas_soporte.count({
-        where: {
-          id_tecnico: idTecnico,
-          fecha_programada: { gte: hoy, lt: manana },
-          estado: { in: ESTADOS_CITA_VIGENTE },
-        },
-      }),
-      this.prisma.citas_soporte.count({
-        where: { id_tecnico: idTecnico, estado: citas_soporte_estado.En_Camino },
-      }),
-      this.prisma.citas_soporte.count({
-        where: {
-          id_tecnico: idTecnico,
-          estado: citas_soporte_estado.Completada,
           updated_at: { gte: inicioSemana },
         },
       }),
@@ -481,53 +457,6 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
           orderBy: [{ fecha_programada: 'desc' }, { hora_inicio: 'desc' }],
           take: 1,
           select: { usuarios: { select: NOMBRE_USUARIO_SELECT } },
-    return { citasHoy, enCamino, completadasEstaSemana };
-  }
-
-  // Cola/agenda del insitu: sus citas vigentes ordenadas por fecha y hora de visita
-  // (las vencidas sin cerrar salen primero). El select trae solo lo que el front pinta
-  // en la agenda; el resto (tipo de visita, etc.) se pide al detalle de la cita.
-  async getSoporteInsituColaTrabajo(
-    idTecnico: number,
-    limit: number,
-  ): Promise<SoporteInsituColaCitaItem[]> {
-    const citas = await this.prisma.citas_soporte.findMany({
-      where: {
-        id_tecnico: idTecnico,
-        estado: { in: ESTADOS_CITA_VIGENTE },
-      },
-      orderBy: [{ fecha_programada: 'asc' }, { hora_inicio: 'asc' }],
-      take: limit,
-      select: {
-        id_cita: true,
-        id_ticket: true,
-        fecha_programada: true,
-        hora_inicio: true,
-        hora_fin: true,
-        estado: true,
-        observaciones: true,
-        tickets: {
-          select: {
-            pin: true,
-            asunto: true,
-            estado: true,
-            equipos: {
-              select: {
-                id_equipo: true,
-                nombre_equipo: true,
-                num_serie: true,
-                marca_modelo: true,
-                tipo: true,
-              },
-            },
-          },
-        },
-        sucursales: {
-          select: {
-            nombre_sucursal: true,
-            direccion: true,
-            clientes: { select: { nombre_principal: true } },
-          },
         },
       },
     });
@@ -623,6 +552,90 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
     });
 
     return ClienteTrabajadorMapper.toAvisos(tickets);
+  }
+
+  // --- Dashboard Soporte Insitu ---
+
+  // KPIs del insitu: 3 counts en paralelo sobre `citas_soporte` del técnico.
+  // - citasHoy: vigentes programadas para hoy (fecha_programada entre hoy y mañana).
+  // - enCamino: las que tiene en curso ahora (sin filtro de fecha, como ticketsAbiertos en el remoto).
+  // - completadasEstaSemana: completadas desde el lunes local (se imputan por updated_at).
+  async getSoporteInsituKpis(idTecnico: number): Promise<SoporteInsituKpis> {
+    const hoy = startOfDay(new Date());
+    const manana = addDays(hoy, 1);
+    const inicioSemana = startOfWeek(new Date());
+
+    const [citasHoy, enCamino, completadasEstaSemana] = await Promise.all([
+      this.prisma.citas_soporte.count({
+        where: {
+          id_tecnico: idTecnico,
+          fecha_programada: { gte: hoy, lt: manana },
+          estado: { in: ESTADOS_CITA_VIGENTE },
+        },
+      }),
+      this.prisma.citas_soporte.count({
+        where: { id_tecnico: idTecnico, estado: citas_soporte_estado.En_Camino },
+      }),
+      this.prisma.citas_soporte.count({
+        where: {
+          id_tecnico: idTecnico,
+          estado: citas_soporte_estado.Completada,
+          updated_at: { gte: inicioSemana },
+        },
+      }),
+    ]);
+
+    return { citasHoy, enCamino, completadasEstaSemana };
+  }
+
+  // Cola/agenda del insitu: sus citas vigentes ordenadas por fecha y hora de visita
+  // (las vencidas sin cerrar salen primero). El select trae solo lo que el front pinta
+  // en la agenda; el resto (tipo de visita, etc.) se pide al detalle de la cita.
+  async getSoporteInsituColaTrabajo(
+    idTecnico: number,
+    limit: number,
+  ): Promise<SoporteInsituColaCitaItem[]> {
+    const citas = await this.prisma.citas_soporte.findMany({
+      where: {
+        id_tecnico: idTecnico,
+        estado: { in: ESTADOS_CITA_VIGENTE },
+      },
+      orderBy: [{ fecha_programada: 'asc' }, { hora_inicio: 'asc' }],
+      take: limit,
+      select: {
+        id_cita: true,
+        id_ticket: true,
+        fecha_programada: true,
+        hora_inicio: true,
+        hora_fin: true,
+        estado: true,
+        observaciones: true,
+        tickets: {
+          select: {
+            pin: true,
+            asunto: true,
+            estado: true,
+            equipos: {
+              select: {
+                id_equipo: true,
+                nombre_equipo: true,
+                num_serie: true,
+                marca_modelo: true,
+                tipo: true,
+              },
+            },
+          },
+        },
+        sucursales: {
+          select: {
+            nombre_sucursal: true,
+            direccion: true,
+            clientes: { select: { nombre_principal: true } },
+          },
+        },
+      },
+    });
+
     return citas.map((cita) => DashboardMapper.toSoporteInsituColaCitaItem(cita));
   }
 

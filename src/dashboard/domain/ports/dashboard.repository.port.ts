@@ -13,6 +13,7 @@ import {
   ClienteTrabajadorKpis,
   ClienteVolumenTickets,
 } from '../entities/cliente-trabajador-dashboard.entity';
+import {
   SoporteInsituColaCitaItem,
   SoporteInsituFlujoSemanal,
   SoporteInsituKpis,
@@ -42,6 +43,7 @@ export interface DashboardRepositoryPort {
     days: number,
   ): Promise<ClienteVolumenTickets>;
   getClienteTrabajadorAvisos(idTrabajador: number): Promise<ClienteAvisoImportante[]>;
+
   // Dashboard Soporte Insitu (bloques independientes, igual que el remoto):
   // los implementa DashboardPrismaRepository consultando `citas_soporte` filtrado
   // por id_tecnico; la salida la consumen los casos de uso get-soporte-insitu-*.

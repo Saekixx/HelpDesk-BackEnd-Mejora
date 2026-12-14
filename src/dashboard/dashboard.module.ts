@@ -23,16 +23,17 @@ import { PrismaService } from '@/common/infrastructure/prisma/prisma.service';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [
-    AuthModule,
-  ],
+  imports: [AuthModule],
+  // Controllers del admin y de los 3 dashboards por rol:
+  // - /dashboard/soporte-remoto/*      -> SOPORTE_TECNICO
+  // - /dashboard/cliente-trabajador/*  -> CLIENTE_TRABAJADOR
+  // - /dashboard/soporte-insitu/*      -> SOPORTE_INSITU
   controllers: [
     DashboardController,
     SoporteRemotoDashboardController,
     ClienteTrabajadorDashboardController,
+    SoporteInsituDashboardController,
   ],
-  // Controllers de los 3 dashboards; el insitu expone /dashboard/soporte-insitu/* solo a SOPORTE_INSITU
-  controllers: [DashboardController, SoporteRemotoDashboardController, SoporteInsituDashboardController],
   providers: [
     GetAdminDashboardMetricsUseCase,
     GetSoporteRemotoKpisUseCase,

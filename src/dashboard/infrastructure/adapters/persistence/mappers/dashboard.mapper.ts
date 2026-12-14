@@ -13,14 +13,14 @@ import {
   SoporteTicketEstado,
 } from '../../../../domain/entities/soporte-remoto-dashboard.entity';
 import {
-  buildDayWindow,
-  countByLocalDay,
   SoporteInsituColaCitaItem,
   SoporteInsituFlujoSemanal,
 } from '../../../../domain/entities/soporte-insitu-dashboard.entity';
 import {
-  addDays,
+  buildDayWindow,
+  countByLocalDay,
   formatDbDate,
+  formatDbTime,
   formatFranjaHoraria,
 } from '../helpers/dashboard-date.helpers';
 
@@ -287,21 +287,15 @@ export class DashboardMapper {
     raw: SoporteInsituFlujoRaw,
     today = new Date(),
   ): SoporteInsituFlujoSemanal {
-    const asignadasPorDia = DashboardMapper.countByLocalDay(raw.asignadasAt);
-    const completadasPorDia = DashboardMapper.countByLocalDay(raw.completadasAt);
-    const primerDia = addDays(startOfDay(today), -(raw.days - 1));
+    const asignadasPorDia = countByLocalDay(raw.asignadasAt);
+    const completadasPorDia = countByLocalDay(raw.completadasAt);
 
-    const dias = Array.from({ length: raw.days }, (_, i) => {
-      const date = addDays(primerDia, i);
-      const fecha = formatLocalDate(date);
-
-      return {
-        fecha,
-        dia: getDiaAbreviado(date),
-        asignadas: asignadasPorDia.get(fecha) ?? 0,
-        completadas: completadasPorDia.get(fecha) ?? 0,
-      };
-    });
+    const dias = buildDayWindow(raw.days, today).map(({ fecha, dia }) => ({
+      fecha,
+      dia,
+      asignadas: asignadasPorDia.get(fecha) ?? 0,
+      completadas: completadasPorDia.get(fecha) ?? 0,
+    }));
 
     return {
       asignadasSemana: dias.reduce((total, d) => total + d.asignadas, 0),

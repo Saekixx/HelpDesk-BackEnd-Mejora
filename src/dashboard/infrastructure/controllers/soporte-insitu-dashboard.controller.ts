@@ -9,7 +9,7 @@ import { GetSoporteInsituFlujoCitasQueryDto } from '../dtos/get-soporte-insitu-f
 import { SoporteInsituKpisResponseDto } from '../dtos/soporte-insitu-kpis-response.dto';
 import { SoporteInsituColaCitaResponseDto } from '../dtos/soporte-insitu-cola-cita-response.dto';
 import { SoporteInsituFlujoSemanalResponseDto } from '../dtos/soporte-insitu-flujo-semanal-response.dto';
-import { ParseIdSoportePipe } from '../pipes/parse-id-soporte.pipe';
+import { ParseIdUsuarioPipe } from '../pipes/parse-id-usuario.pipe';
 import {
   ApiGetSoporteInsituColaTrabajoDocs,
   ApiGetSoporteInsituFlujoCitasDocs,
@@ -24,7 +24,7 @@ import { RolEnum } from '@/auth/domain/enums/rol.enum';
 // Bloques independientes del dashboard del técnico insitu, para refrescarlos por separado
 // en el front (cada widget llama su propio endpoint).
 // Flujo de datos de cada bloque: JWT -> JwtAuthGuard/RoleGuard -> este controlador
-// (extrae el id con @CurrentUser + ParseIdSoportePipe) -> caso de uso -> repositorio
+// (extrae el id con @CurrentUser + ParseIdUsuarioPipe) -> caso de uso -> repositorio
 // Prisma sobre `citas_soporte` -> mapper -> { message, data } de vuelta al front.
 // El técnico se identifica con el `sub` del JWT (id_usuario), nunca por parámetro:
 // así nadie puede consultar la agenda de otro técnico insitu.
@@ -44,7 +44,7 @@ export class SoporteInsituDashboardController {
   @Get('kpis')
   @ApiGetSoporteInsituKpisDocs()
   async getKpis(
-    @CurrentUser('sub', ParseIdSoportePipe) idTecnico: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idTecnico: number,
   ): Promise<{ message: string; data: SoporteInsituKpisResponseDto }> {
     const data = await this.getKpisUseCase.execute(idTecnico);
     return { message: 'KPIs de soporte insitu obtenidos exitosamente', data };
@@ -55,7 +55,7 @@ export class SoporteInsituDashboardController {
   @Get('cola-trabajo')
   @ApiGetSoporteInsituColaTrabajoDocs()
   async getColaTrabajo(
-    @CurrentUser('sub', ParseIdSoportePipe) idTecnico: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idTecnico: number,
     @Query() query: GetSoporteInsituColaTrabajoQueryDto,
   ): Promise<{ message: string; data: SoporteInsituColaCitaResponseDto[] }> {
     const data = await this.getColaTrabajoUseCase.execute(idTecnico, query);
@@ -70,7 +70,7 @@ export class SoporteInsituDashboardController {
   @Get('flujo-citas')
   @ApiGetSoporteInsituFlujoCitasDocs()
   async getFlujoCitas(
-    @CurrentUser('sub', ParseIdSoportePipe) idTecnico: number,
+    @CurrentUser('sub', ParseIdUsuarioPipe) idTecnico: number,
     @Query() query: GetSoporteInsituFlujoCitasQueryDto,
   ): Promise<{ message: string; data: SoporteInsituFlujoSemanalResponseDto }> {
     const data = await this.getFlujoCitasUseCase.execute(idTecnico, query);
