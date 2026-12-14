@@ -111,6 +111,16 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
       id_trabajador,
     } = filters;
 
+    const estadoFiltro =
+      typeof estado === 'string' && estado.trim().length > 0
+        ? (estado.trim() as EstadoEquipo)
+        : undefined;
+
+    const searchFiltro =
+      typeof search === 'string' && search.trim().length > 0
+        ? search.trim()
+        : undefined;
+
     const filtroAsignacion: Prisma.equiposWhereInput['id_trabajador'] =
       id_trabajador !== undefined
         ? id_trabajador
@@ -120,8 +130,6 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
             : null
           : undefined;
 
-    // En MySQL `contains` ya ignora mayúsculas según la collation (`mode` no
-    // es soportado).
     const where: Prisma.equiposWhereInput = {
       ...(id_cliente !== undefined && { id_cliente }),
       ...(id_sucursal !== undefined && { id_sucursal }),
@@ -129,17 +137,17 @@ export class EquipoPrismaRepository implements EquipoRepositoryPort {
       ...(filtroAsignacion !== undefined && {
         id_trabajador: filtroAsignacion,
       }),
-      ...(estado && { estado }),
-      ...(search && {
+      ...(estadoFiltro !== undefined && { estado: estadoFiltro }),
+      ...(searchFiltro && {
         OR: [
-          { nombre_equipo: { contains: search } },
-          { num_serie: { contains: search } },
-          { marca_modelo: { contains: search } },
+          { nombre_equipo: { contains: searchFiltro } },
+          { num_serie: { contains: searchFiltro } },
+          { marca_modelo: { contains: searchFiltro } },
           {
             usuarios: {
               OR: [
-                { nombre: { contains: search } },
-                { apellido: { contains: search } },
+                { nombre: { contains: searchFiltro } },
+                { apellido: { contains: searchFiltro } },
               ],
             },
           },

@@ -23,6 +23,8 @@ describe('SucursalController - POST /sucursales', () => {
     id_cliente: 1,
     nombre_sucursal: 'Sucursal Centro',
     direccion: 'Av. Siempre Viva 123',
+    latitud: -12.046374,
+    longitud: -77.042793,
     id_zona: 2,
     encargado: {
       nombre: 'María',
@@ -181,6 +183,8 @@ describe('SucursalController - POST /sucursales', () => {
         id_cliente: 1,
         nombre_sucursal: 'Sucursal Sin Zona',
         direccion: 'Av. Siempre Viva 123',
+        latitud: -12.046374,
+        longitud: -77.042793,
         encargado: validBody.encargado,
       })
       .expect(201);
