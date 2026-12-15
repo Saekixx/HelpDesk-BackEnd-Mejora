@@ -103,6 +103,22 @@ export class TecnicoResponsableNoDisponibleException extends DomainException {
   }
 }
 
+// El identificador del usuario autenticado (claim `sub` del JWT) no es un
+// entero positivo, así que no puede registrarse como técnico responsable (401).
+export class IdTecnicoInvalidoException extends DomainException {
+  constructor() {
+    super('El identificador del usuario autenticado no es válido', 401);
+  }
+}
+
+// Una fecha del body no es una fecha ISO 8601 real (p. ej. 2026-02-30) o está
+// fuera del rango admitido (400).
+export class FechaInvalidaException extends DomainException {
+  constructor(campo: string) {
+    super(`La ${campo} no es una fecha válida`, 400);
+  }
+}
+
 // El equipo existe pero está desactivado o retirado: no admite que se le
 // instalen componentes (409).
 export class EquipoInactivoParaComponentesException extends DomainException {

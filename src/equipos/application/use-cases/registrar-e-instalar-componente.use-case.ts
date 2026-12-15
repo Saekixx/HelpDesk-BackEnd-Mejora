@@ -8,6 +8,11 @@ import {
   EquipoInactivoParaComponentesException,
   EquipoNotFoundException,
 } from '@/equipos/domain/exceptions/equipo.exceptions';
+import { normalizarIdTecnico } from '@/equipos/application/utils/id-tecnico.util';
+import {
+  parseFechaIso,
+  parseFechaIsoOpcional,
+} from '@/equipos/application/utils/fecha.util';
 
 @Injectable()
 export class RegistrarEInstalarComponenteUseCase {
@@ -24,14 +29,27 @@ export class RegistrarEInstalarComponenteUseCase {
    * existencia del técnico las valida el repositorio dentro de la misma
    * transacción que crea el componente y su movimiento.
    *
-   * Errores de dominio: 404 si el equipo o el técnico no existen, y 409 si el
-   * equipo está desactivado o el número de serie ya está registrado.
+   * Errores de dominio: 400 si una fecha no es válida, 401 si el id del
+   * usuario autenticado no es un entero positivo, 404 si el equipo o el
+   * técnico no existen, y 409 si el equipo está desactivado o el número de
+   * serie ya está registrado.
    */
   async execute(
     idEquipo: number,
     dto: RegistrarInstalarComponenteDto,
     idTecnico?: number,
   ): Promise<void> {
+    // Se validan datos de entrada antes de consultar la base de datos.
+    const tecnicoId = normalizarIdTecnico(idTecnico);
+    const fechaCompra = parseFechaIsoOpcional(
+      dto.fecha_compra,
+      'fecha de compra',
+    );
+    const fechaInstalacion = parseFechaIso(
+      dto.fecha_instalacion,
+      'fecha de instalación',
+    );
+
     const equipo = await this.equipoRepository.findById(idEquipo);
     if (!equipo) throw new EquipoNotFoundException();
     if (!equipo.is_active) throw new EquipoInactivoParaComponentesException();
@@ -41,11 +59,11 @@ export class RegistrarEInstalarComponenteUseCase {
       marcaModelo: dto.marca_modelo,
       numeroSerie: dto.numero_serie,
       proveedor: dto.proveedor,
-      fechaCompra: dto.fecha_compra ? new Date(dto.fecha_compra) : undefined,
+      fechaCompra,
       urlFactura: dto.url_factura,
-      fechaInstalacion: new Date(dto.fecha_instalacion),
+      fechaInstalacion,
       observaciones: dto.observaciones,
-      idTecnico,
+      idTecnico: tecnicoId,
     });
   }
 }
