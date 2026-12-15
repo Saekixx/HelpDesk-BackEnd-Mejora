@@ -64,6 +64,7 @@ import {
 } from '../docs/equipo.swagger';
 import { GetEquipoOptionsUseCase } from '@/equipos/application/use-cases/get-equipo-options.use-case';
 import { GetEquipoEstadisticasUseCase } from '@/equipos/application/use-cases/get-equipo-estadisticas.use-case';
+import { normalizarIdTecnico } from '@/equipos/application/utils/id-tecnico.util';
 
 @ApiTags('Equipos')
 @ApiBearerAuth('access-token')
@@ -88,6 +89,13 @@ export class EquipoController {
     private readonly reemplazarSoftwareStockUseCase: ReemplazarSoftwareStockUseCase,
     private readonly registrarYReemplazarSoftwareUseCase: RegistrarYReemplazarSoftwareUseCase,
   ) {}
+
+  // `user.sub` llega del JWT como string en tiempo de ejecución aunque
+  // `JwtPayload.sub` esté tipado como number. Se normaliza a entero positivo
+  // para que nunca llegue un string o NaN a `id_tecnico_resp` (Int?) en Prisma.
+  private idTecnico(user: JwtPayload): number | undefined {
+    return normalizarIdTecnico(user.sub);
+  }
 
   @Get()
   @Roles(RolEnum.ADMINISTRADOR, RolEnum.SOPORTE_INSITU, RolEnum.SOPORTE_TECNICO, RolEnum.CLIENTE_TRABAJADOR)
@@ -183,7 +191,11 @@ export class EquipoController {
     @Body() dto: MontarComponenteStockHttpDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    await this.montarComponenteStockUseCase.execute(id, dto, user.sub);
+    await this.montarComponenteStockUseCase.execute(
+      id,
+      dto,
+      this.idTecnico(user),
+    );
     return { message: 'Componente montado exitosamente', data: null };
   }
 
@@ -195,7 +207,11 @@ export class EquipoController {
     @Body() dto: RegistrarInstalarComponenteHttpDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    await this.registrarEInstalarComponenteUseCase.execute(id, dto, user.sub);
+    await this.registrarEInstalarComponenteUseCase.execute(
+      id,
+      dto,
+      this.idTecnico(user),
+    );
     return {
       message: 'Componente registrado e instalado exitosamente',
       data: null,
@@ -218,7 +234,7 @@ export class EquipoController {
       id,
       idHardwareActual,
       dto,
-      user.sub,
+      this.idTecnico(user),
     );
     return { message: 'Componente reemplazado exitosamente', data: null };
   }
@@ -236,7 +252,7 @@ export class EquipoController {
       id,
       idHardwareActual,
       dto,
-      user.sub,
+      this.idTecnico(user),
     );
     return {
       message: 'Componente registrado y reemplazado exitosamente',
@@ -254,7 +270,11 @@ export class EquipoController {
     @Body() dto: AsignarSoftwareStockHttpDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    await this.asignarSoftwareStockUseCase.execute(id, dto, user.sub);
+    await this.asignarSoftwareStockUseCase.execute(
+      id,
+      dto,
+      this.idTecnico(user),
+    );
     return { message: 'Software asignado exitosamente', data: null };
   }
 
@@ -266,7 +286,11 @@ export class EquipoController {
     @Body() dto: RegistrarAsignarSoftwareHttpDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    await this.registrarYAsignarSoftwareUseCase.execute(id, dto, user.sub);
+    await this.registrarYAsignarSoftwareUseCase.execute(
+      id,
+      dto,
+      this.idTecnico(user),
+    );
     return {
       message: 'Software registrado y asignado exitosamente',
       data: null,
@@ -289,7 +313,7 @@ export class EquipoController {
       id,
       idSoftwareEquipos,
       dto,
-      user.sub,
+      this.idTecnico(user),
     );
     return { message: 'Licencia reemplazada exitosamente', data: null };
   }
@@ -307,7 +331,7 @@ export class EquipoController {
       id,
       idSoftwareEquipos,
       dto,
-      user.sub,
+      this.idTecnico(user),
     );
     return {
       message: 'Software registrado y licencia reemplazada exitosamente',
