@@ -40,6 +40,8 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
   }> {
     const {
       search,
+      id_cliente,
+      id_sucursal,
       estado,
       is_active,
       page = 1,
@@ -55,6 +57,15 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
         { proveedor: { contains: search } },
         { categoria: { contains: search } },
       ];
+    }
+
+    // Filtro por empresa y sucursal
+    if (id_cliente !== undefined) {
+      where.id_cliente = id_cliente;
+    }
+
+    if (id_sucursal !== undefined) {
+      where.id_sucursal = id_sucursal;
     }
 
     // Filtro por estado basado en el enum de la tabla

@@ -28,6 +28,20 @@ export const ApiFindAllSoftwareSwagger = () =>
       example: 'Microsoft Office',
     }),
     ApiQuery({
+      name: 'id_cliente',
+      required: false,
+      type: Number,
+      description: 'ID del cliente para filtrar el software',
+      example: 1,
+    }),
+    ApiQuery({
+      name: 'id_sucursal',
+      required: false,
+      type: Number,
+      description: 'ID de la sucursal para filtrar el software',
+      example: 1,
+    }),
+    ApiQuery({
       name: 'is_active',
       required: false,
       type: Boolean,
