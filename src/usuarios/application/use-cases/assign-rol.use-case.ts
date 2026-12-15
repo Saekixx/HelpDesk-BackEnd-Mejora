@@ -14,7 +14,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AssignRolDTO } from '../dtos/assign-rol.use-case';
+import { AssignRolDTO } from '../dtos/assign-rol.dto';
 
 @Injectable()
 export class AssignRolUseCase {
@@ -50,7 +50,7 @@ export class AssignRolUseCase {
     switch (rolNombre) {
       case 'ADMINISTRADOR':
       case 'SOPORTE_INSITU':
-      case 'SOPORTE_REMOTO':
+      case 'SOPORTE_TECNICO':
         // Se limpian las relaciones externas si pasa a un rol administrativo
         break;
 

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import {
@@ -16,9 +16,11 @@ import { SendMessageUseCase } from './application/use-cases/send-message.use-cas
 import { GetHistoryUseCase } from './application/use-cases/get-history.use-case';
 
 import { ChatGateway } from './infrastructure/websockets/chat.gateway';
+import { TicketModule } from '@/tickets/ticket.module';
 
 @Module({
   imports: [
+    forwardRef(() => TicketModule),
     MongooseModule.forFeature([
       { name: MessageSchema.name, schema: MessageSchemaFactory },
     ]),
@@ -40,5 +42,6 @@ import { ChatGateway } from './infrastructure/websockets/chat.gateway';
     // Gateway de WebSocket
     ChatGateway,
   ],
+  exports: [ChatGateway],
 })
 export class ChatModule {}

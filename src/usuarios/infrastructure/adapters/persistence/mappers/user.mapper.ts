@@ -1,13 +1,27 @@
 import { usuarios as PrismaUsuario } from '@prisma/client';
 import { UserResponseDto } from '@/usuarios/application/dtos/user-response.dto';
 import { User } from '@/usuarios/domain/entities/user.entity';
+import { UserOptions } from '@/usuarios/domain/criteria/user-options.dto';
 
-// Tipo extendido para consultas de Prisma con relaciones
+// Tipo para consultas de Prisma que incluyen relaciones con otras tablas
 export type PrismaUserWithRelations = PrismaUsuario & {
-  rol?: { nombre: string } | null;
+  rol?: { id_rol: number; nombre: string } | null;
   clientes?: { nombre_principal: string } | null;
   sucursales?: { nombre_sucursal: string } | null;
   area?: { nombre_area: string } | null;
+  tecnicos_zonas?: Array<{
+    zonas: {
+      id_zona: number;
+      nombre_zona: string;
+    };
+  }>;
+};
+
+// Tipo para consultas de Prisma que solo devuelven opciones de usuario
+type PrismaUserSelectOption = {
+  id_usuario: number;
+  nombre: string;
+  apellido: string;
 };
 
 export class UserMapper {
@@ -45,7 +59,9 @@ export class UserMapper {
     };
   }
 
-  static toResponseDto(entity: PrismaUserWithRelations): UserResponseDto {
+  static toResponseDto(entity: PrismaUserWithRelations): UserResponseDto & {
+    zonas: Array<{ id_zona: number; nombre_zona: string }>;
+  } {
     return {
       id_usuario: entity.id_usuario,
       nombre: entity.nombre,
@@ -61,10 +77,27 @@ export class UserMapper {
       id_sucursal: entity.id_sucursal ?? null,
       id_area: entity.id_area ?? null,
 
+      rol: entity.rol
+        ? { id: entity.rol.id_rol, nombre: entity.rol.nombre }
+        : null,
       nombre_rol: entity.rol?.nombre || 'Sin Rol',
       nombre_cliente: entity.clientes?.nombre_principal || null,
       nombre_sucursal: entity.sucursales?.nombre_sucursal || null,
       nombre_area: entity.area?.nombre_area || null,
+
+      // Mapeo seguro de las zonas
+      zonas:
+        entity.tecnicos_zonas?.map((tz) => ({
+          id_zona: tz.zonas.id_zona,
+          nombre_zona: tz.zonas.nombre_zona,
+        })) || [],
+    };
+  }
+
+  static toUserOptions(entity: PrismaUserSelectOption): UserOptions {
+    return {
+      id: entity.id_usuario,
+      nombre: `${entity.nombre} ${entity.apellido}`,
     };
   }
 }
