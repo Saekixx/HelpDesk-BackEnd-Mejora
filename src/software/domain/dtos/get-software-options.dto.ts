@@ -14,4 +14,5 @@ export interface SoftwareOptionResponseDto {
   licencias_usadas?: number | null;
   limite_equipos?: number | null;
   cupos_disponibles?: number | null;
+  licencia_master_key?: string;
 }

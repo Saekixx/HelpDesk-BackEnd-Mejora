@@ -10,6 +10,15 @@ import { TipoComponente } from '@/hardware/domain/enums/tipo-componente.enum';
  */
 export class GetHardwareOptionsQueryDto {
   @ApiPropertyOptional({
+    description: 'Texto de búsqueda para filtrar hardware por nombre o descripción',
+    type: String,
+    example: 'disco',
+  })
+  @IsOptional()
+  @Type(() => String)
+  search?: string;
+
+  @ApiPropertyOptional({
     description:
       'Estado del hardware a filtrar (por defecto EN_MANTENIMIENTO si no se especifica)',
     enum: EstadoHardware,

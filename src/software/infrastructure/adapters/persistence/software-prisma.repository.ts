@@ -123,6 +123,7 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
       id_sucursal: true,
       licencias_usadas: true,
       limite_equipos: true,
+      licencia_master_key: true,
     },
     orderBy: { nombre_software: 'asc' },
   });
@@ -150,6 +151,7 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
         licencias_usadas: usadas,
         limite_equipos: limite,
         cupos_disponibles,
+        licencia_master_key: entity.licencia_master_key ?? undefined,
       };
     });
 }
