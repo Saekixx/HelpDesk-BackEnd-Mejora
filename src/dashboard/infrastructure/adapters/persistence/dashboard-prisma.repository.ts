@@ -85,9 +85,29 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
+    const startDate = filters.startDate ? startOfDay(filters.startDate) : undefined;
+    const endDate = filters.endDate ? startOfDay(addDays(filters.endDate, 1)) : undefined;
+
+    // Filtro de cliente para tickets (a través de equipos)
+    const equipoClienteFilter = filters.id_cliente
+      ? { equipos: { id_cliente: filters.id_cliente } }
+      : {};
+
+    // Filtro de fechas para tickets (por updated_at)
+    const ticketDateFilter = startDate || endDate
+      ? {
+          ...(startDate && { updated_at: { gte: startDate } }),
+          ...(endDate && { updated_at: { lt: endDate } }),
+        }
+      : {};
+
     // 1. Tarjetas KPI Principales
     const ticketsEnProgreso = await this.prisma.tickets.count({
-      where: { estado: 'En_Progreso' },
+      where: {
+        estado: tickets_estado.En_Progreso,
+        ...equipoClienteFilter,
+        ...ticketDateFilter,
+      },
     });
 
     const citasProgramadasHoy = await this.prisma.citas_soporte.count({
@@ -96,29 +116,54 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
           gte: today,
           lt: tomorrow,
         },
-        estado: 'Pendiente',
+        estado: citas_soporte_estado.Pendiente,
+        ...(filters.id_cliente
+          ? { tickets: { equipos: { id_cliente: filters.id_cliente } } }
+          : {}),
       },
     });
 
     // Total Clientes y desglose por tipo (JURIDICA / NATURAL)
-    const totalClientesCount = await this.prisma.clientes.count();
-    const juridicasCount = await this.prisma.clientes.count({
-      where: { tipo_cliente: 'JURIDICA' },
-    });
-    const naturalesCount = await this.prisma.clientes.count({
-      where: { tipo_cliente: 'NATURAL' },
-    });
+    const totalClientesCount = filters.id_cliente
+      ? 1
+      : await this.prisma.clientes.count();
+    const juridicasCount = filters.id_cliente
+      ? await this.prisma.clientes.count({
+          where: { id_cliente: filters.id_cliente, tipo_cliente: 'JURIDICA' },
+        })
+      : await this.prisma.clientes.count({
+          where: { tipo_cliente: 'JURIDICA' },
+        });
+    const naturalesCount = filters.id_cliente
+      ? await this.prisma.clientes.count({
+          where: { id_cliente: filters.id_cliente, tipo_cliente: 'NATURAL' },
+        })
+      : await this.prisma.clientes.count({
+          where: { tipo_cliente: 'NATURAL' },
+        });
 
     // Equipos Operativos vs Total Equipos
-    const totalEquipos = await this.prisma.equipos.count();
-    const equiposOperativos = await this.prisma.equipos.count({
-      where: { is_active: true },
-    });
+    const totalEquipos = filters.id_cliente
+      ? await this.prisma.equipos.count({
+          where: { id_cliente: filters.id_cliente },
+        })
+      : await this.prisma.equipos.count();
+    const equiposOperativos = filters.id_cliente
+      ? await this.prisma.equipos.count({
+          where: { id_cliente: filters.id_cliente, is_active: true },
+        })
+      : await this.prisma.equipos.count({
+          where: { is_active: true },
+        });
 
     // 2. Incidencias por Cliente (Top 5 con más tickets)
     const ticketsPorClienteRaw = await this.prisma.tickets.groupBy({
       by: ['id_equipo'],
       _count: { id_tickets: true },
+      where: {
+        ...equipoClienteFilter,
+        ...ticketDateFilter,
+      },
     });
 
     const equiposConCliente = await this.prisma.equipos.findMany({
@@ -128,6 +173,9 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
           select: { id_cliente: true, nombre_principal: true },
         },
       },
+      ...(filters.id_cliente && {
+        where: { id_cliente: filters.id_cliente },
+      }),
     });
 
     const clienteMap = new Map<number, { nombre: string; count: number }>();
@@ -165,6 +213,9 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
           gte: today,
           lt: tomorrow,
         },
+        ...(filters.id_cliente
+          ? { tickets: { equipos: { id_cliente: filters.id_cliente } } }
+          : {}),
       },
       include: {
         usuarios: true,
@@ -173,14 +224,31 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
             clientes: true,
           },
         },
+        tickets: {
+          select: {
+            asunto: true,
+          },
+        },
       },
       orderBy: { hora_inicio: 'asc' },
     });
 
     // 4. Volumen de Requerimientos (Tickets Registrados vs Resueltos) y Historial Real de 7 días
-    const totalRegistrados = await this.prisma.tickets.count();
+    const totalRegistrados = await this.prisma.tickets.count({
+      where: {
+        ...equipoClienteFilter,
+        ...(startDate && { created_at: { gte: startDate } }),
+        ...(endDate && { created_at: { lt: endDate } }),
+      },
+    });
     const totalResueltos = await this.prisma.tickets.count({
-      where: { estado: 'Cerrado' },
+      where: {
+        estado: tickets_estado.Cerrado,
+        ...equipoClienteFilter,
+        ...ticketDateFilter,
+        ...(startDate && { created_at: { gte: startDate } }),
+        ...(endDate && { created_at: { lt: endDate } }),
+      },
     });
 
     // Cálculo dinámico de los últimos 7 días reales para el gráfico de líneas
@@ -198,6 +266,7 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
       // Conteo real de tickets creados en este día
       const creadosDia = await this.prisma.tickets.count({
         where: {
+          ...equipoClienteFilter,
           created_at: {
             gte: startDay,
             lt: endDay,
@@ -208,9 +277,9 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
       // Conteo real de tickets resueltos/cerrados en este día
       const resueltosDia = await this.prisma.tickets.count({
         where: {
-          estado: 'Cerrado',
+          ...equipoClienteFilter,
+          estado: tickets_estado.Cerrado,
           updated_at: {
-            // O la fecha en que se marcó como cerrado, según tu esquema
             gte: startDay,
             lt: endDay,
           },
@@ -235,6 +304,7 @@ export class DashboardPrismaRepository implements DashboardRepositoryPort {
           lte: fechaLimiteAlerta,
           gte: today,
         },
+        ...(filters.id_cliente && { id_cliente: filters.id_cliente }),
       },
       include: {
         _count: {
