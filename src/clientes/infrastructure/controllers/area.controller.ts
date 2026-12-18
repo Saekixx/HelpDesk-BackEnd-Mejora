@@ -51,9 +51,15 @@ export class AreaController {
   @ApiFindAllAreasSwagger()
   async findAll(@Query() query: GetAreasQueryDto) {
     const data = await this.getAreasUseCase.execute(query);
+    const meta = {
+      total: data.total,
+      page: data.page,
+      limit: data.limit,
+    };
     return {
       message: 'Áreas obtenidas exitosamente',
       data,
+      meta,
     };
   }
 
