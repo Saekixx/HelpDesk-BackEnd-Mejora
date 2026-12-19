@@ -39,6 +39,7 @@ export class CompletarCitaUseCase {
     ticket.cerrar(input.observaciones);
 
     const updated = await this.citaRepository.save(cita);
+    await this.ticketRepository.save(ticket); // Guardamos el ticket actualizado después de cerrar la cita
 
     // TODO: Registrar evento en auditoria_eventos cuando el módulo de auditoría esté listo
     // id_ticket: updated.id_ticket, id_cita: updated.id_cita, id_usuario: input.idUsuario
