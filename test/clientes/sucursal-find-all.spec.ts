@@ -28,11 +28,17 @@ describe('SucursalController - GET /sucursales', () => {
     if (app) await app.close();
   });
 
-  it('devuelve 200 y la envoltura { status, message, data } con los filtros transformados', async () => {
+  it('devuelve 200 y la envoltura { status, message, data, meta } con los filtros transformados', async () => {
     await setup();
     const rows = [{ id_sucursal: 1, nombre_sucursal: 'Sucursal Centro' }];
-    const meta = { page: 2, limit: 20, total: 15, totalPages: 1 };
-    mocks.getSucursales.execute.mockResolvedValue({ data: rows, meta });
+    const result = {
+      data: rows,
+      total: 15,
+      page: 2,
+      limit: 20,
+      totalPages: 1,
+    };
+    mocks.getSucursales.execute.mockResolvedValue(result);
 
     const response = await request(app.getHttpServer())
       .get('/sucursales')
@@ -56,14 +62,21 @@ describe('SucursalController - GET /sucursales', () => {
     );
     expect(response.body).toEqual({
       status: 200,
-      message: 'Sucursales obtenidas exitosamente',
-      data: { data: rows, meta },
+      message: 'Áreas obtenidas exitosamente',
+      data: result,
+      meta: { total: 15, page: 2, limit: 20 },
     });
   });
 
   it('aplica page=1 y limit=10 por defecto', async () => {
     await setup();
-    mocks.getSucursales.execute.mockResolvedValue({ data: [], meta: {} });
+    mocks.getSucursales.execute.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
 
     await request(app.getHttpServer()).get('/sucursales').expect(200);
 
@@ -75,7 +88,13 @@ describe('SucursalController - GET /sucursales', () => {
   it('exige JwtAuthGuard + RoleGuard a nivel de clase con los tres roles de lectura', async () => {
     await setup(adminAuthState({ role: RolEnum.SOPORTE_TECNICO }));
     expectClientesGuards(SucursalController, 'findAll', CLIENTES_READ_ROLES);
-    mocks.getSucursales.execute.mockResolvedValue({ data: [], meta: {} });
+    mocks.getSucursales.execute.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
 
     await request(app.getHttpServer()).get('/sucursales').expect(200);
 
@@ -139,7 +158,13 @@ describe('SucursalController - GET /sucursales', () => {
 
   it('caso borde: is_active=true se transforma correctamente', async () => {
     await setup();
-    mocks.getSucursales.execute.mockResolvedValue({ data: [], meta: {} });
+    mocks.getSucursales.execute.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
 
     await request(app.getHttpServer())
       .get('/sucursales')
