@@ -28,11 +28,17 @@ describe('AreaController - GET /areas', () => {
     if (app) await app.close();
   });
 
-  it('devuelve 200 y la envoltura { status, message, data } con los filtros transformados', async () => {
+  it('devuelve 200 y la envoltura { status, message, data, meta } con los filtros transformados', async () => {
     await setup();
     const rows = [{ id_area: 1, nombre_area: 'Área de Sistemas' }];
-    const meta = { page: 2, limit: 20, total: 12, totalPages: 1 };
-    mocks.getAreas.execute.mockResolvedValue({ data: rows, meta });
+    const result = {
+      data: rows,
+      total: 12,
+      page: 2,
+      limit: 20,
+      totalPages: 1,
+    };
+    mocks.getAreas.execute.mockResolvedValue(result);
 
     const response = await request(app.getHttpServer())
       .get('/areas')
@@ -59,13 +65,20 @@ describe('AreaController - GET /areas', () => {
     expect(response.body).toEqual({
       status: 200,
       message: 'Áreas obtenidas exitosamente',
-      data: { data: rows, meta },
+      data: result,
+      meta: { total: 12, page: 2, limit: 20 },
     });
   });
 
   it('aplica page=1 y limit=10 por defecto', async () => {
     await setup();
-    mocks.getAreas.execute.mockResolvedValue({ data: [], meta: {} });
+    mocks.getAreas.execute.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
 
     await request(app.getHttpServer()).get('/areas').expect(200);
 
@@ -77,7 +90,13 @@ describe('AreaController - GET /areas', () => {
   it('exige JwtAuthGuard + RoleGuard a nivel de clase con los tres roles de lectura', async () => {
     await setup(adminAuthState({ role: RolEnum.SOPORTE_TECNICO }));
     expectClientesGuards(AreaController, 'findAll', CLIENTES_READ_ROLES);
-    mocks.getAreas.execute.mockResolvedValue({ data: [], meta: {} });
+    mocks.getAreas.execute.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
 
     await request(app.getHttpServer()).get('/areas').expect(200);
 
@@ -141,7 +160,13 @@ describe('AreaController - GET /areas', () => {
 
   it('caso borde: is_active=true se transforma correctamente', async () => {
     await setup();
-    mocks.getAreas.execute.mockResolvedValue({ data: [], meta: {} });
+    mocks.getAreas.execute.mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0,
+    });
 
     await request(app.getHttpServer())
       .get('/areas')

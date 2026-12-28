@@ -40,6 +40,8 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
   }> {
     const {
       search,
+      id_cliente,
+      id_sucursal,
       estado,
       is_active,
       page = 1,
@@ -55,6 +57,15 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
         { proveedor: { contains: search } },
         { categoria: { contains: search } },
       ];
+    }
+
+    // Filtro por empresa y sucursal
+    if (id_cliente !== undefined) {
+      where.id_cliente = id_cliente;
+    }
+
+    if (id_sucursal !== undefined) {
+      where.id_sucursal = id_sucursal;
     }
 
     // Filtro por estado basado en el enum de la tabla
@@ -112,6 +123,7 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
       id_sucursal: true,
       licencias_usadas: true,
       limite_equipos: true,
+      licencia_master_key: true,
     },
     orderBy: { nombre_software: 'asc' },
   });
@@ -139,6 +151,7 @@ export class SoftwarePrismaRepository implements SoftwareRepositoryPort {
         licencias_usadas: usadas,
         limite_equipos: limite,
         cupos_disponibles,
+        licencia_master_key: entity.licencia_master_key ?? undefined,
       };
     });
 }

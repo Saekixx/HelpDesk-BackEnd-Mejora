@@ -141,8 +141,17 @@ class TestResponseInterceptor implements NestInterceptor {
           'message' in result &&
           'data' in result
         ) {
-          const body = result as { message: string; data: unknown };
-          return { status, message: body.message, data: body.data };
+          const body = result as {
+            message: string;
+            data: unknown;
+            meta?: Record<string, unknown>;
+          };
+          return {
+            status,
+            message: body.message,
+            data: body.data,
+            ...(body.meta !== undefined ? { meta: body.meta } : {}),
+          };
         }
         return {
           status,

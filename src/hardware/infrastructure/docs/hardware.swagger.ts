@@ -177,6 +177,14 @@ export const ApiGetHardwareOptionsSwagger = () =>
         'Retorna un arreglo plano (sin paginación) con `id_hardware`, `numero_serie`, `marca_modelo`, `tipo_componente`, `estado` (clave del enum) e `id_equipo_actual`, ordenado por marca/modelo. Si no se indica `estado`, filtra por defecto los componentes en `EN_MANTENIMIENTO` (`En Mantenimiento`). Filtros opcionales adicionales: `tipo_componente` e `id_equipo_actual`.',
     }),
     ApiQuery({
+      name: 'search',
+      required: false,
+      type: String,
+      example: 'disco',
+      description:
+        'Texto de búsqueda para filtrar hardware por nombre o descripción',
+    }),
+    ApiQuery({
       name: 'estado',
       required: false,
       type: String,

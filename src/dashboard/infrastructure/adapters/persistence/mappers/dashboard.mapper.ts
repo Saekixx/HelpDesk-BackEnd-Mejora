@@ -135,13 +135,13 @@ export class DashboardMapper {
         ? `${cita.usuarios.nombre} ${cita.usuarios.apellido}` 
         : 'Sin asignar';
 
-      const clienteNombre = cita.sucursales?.clientes?.nombre_empresa ?? 'Sucursal Principal';
+      const clienteNombre = cita.sucursales?.clientes?.nombre_principal ?? 'Sucursal Principal';
       const sucursalNombre = cita.sucursales?.nombre_sucursal ?? 'Sede Central';
 
       return {
         id_cita: cita.id_cita,
-        hora_inicio: cita.hora_inicio ? cita.hora_inicio.toString().substring(0, 5) : '08:00',
-        hora_fin: cita.hora_fin ? cita.hora_fin.toString().substring(0, 5) : '09:00',
+        hora_inicio: cita.hora_inicio ? formatDbTime(cita.hora_inicio) : '08:00',
+        hora_fin: cita.hora_fin ? formatDbTime(cita.hora_fin) : '09:00',
         cliente: clienteNombre,
         sucursal: sucursalNombre,
         asunto: cita.tickets?.asunto ?? cita.observaciones ?? 'Mantenimiento preventivo / Soporte',
@@ -152,16 +152,17 @@ export class DashboardMapper {
 
     // 3. Mapeo de alertas de licencias y software próximo a vencer
     const alertasLicencias: AlertaLicencia[] = raw.alertasLicencias.map((soft) => {
-      const fechaCaducidad = new Date(soft.fechaCaducidad);
+      const fechaCaducidad = new Date(soft.fecha_caducidad);
       const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
       const diffTime = fechaCaducidad.getTime() - hoy.getTime();
       const diasParaVencer = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
       return {
-        id_software: soft.idSoftware,
-        nombre_software: soft.nombreSoftware,
+        id_software: soft.id_software,
+        nombre_software: soft.nombre_software,
         dias_para_vencer: diasParaVencer >= 0 ? diasParaVencer : 0,
-        puestos_asignados: soft._count?.softwareEquipos ?? 0,
+        puestos_asignados: soft._count?.software_equipos ?? 0,
         estado_alerta: diasParaVencer <= 15 ? 'Renovación crítica' : 'Vencimiento próximo',
       };
     });

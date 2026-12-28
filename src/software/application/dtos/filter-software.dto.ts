@@ -7,6 +7,16 @@ export class FilterSoftwareDto {
   search?: string;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  id_cliente?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  id_sucursal?: number;
+
+  @IsOptional()
   @IsBoolean()
   @Transform(({ value }) => {
     if (value === 'true') return true;

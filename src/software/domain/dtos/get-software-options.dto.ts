@@ -9,8 +9,10 @@ export interface GetSoftwareOptionsQueryDto {
 export interface SoftwareOptionResponseDto {
   id: number;
   nombre: string;
+  id_cliente?: number | null;
   id_sucursal?: number | null;
   licencias_usadas?: number | null;
   limite_equipos?: number | null;
   cupos_disponibles?: number | null;
+  licencia_master_key?: string;
 }

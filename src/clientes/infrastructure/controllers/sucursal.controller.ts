@@ -60,9 +60,15 @@ export class SucursalController {
   @ApiFindAllSucursalesSwagger()
   async findAll(@Query() query: GetSucursalesQueryDto) {
     const data = await this.getSucursalesUseCase.execute(query);
+    const meta = {
+      total: data.total,
+      page: data.page,
+      limit: data.limit,
+    };
     return {
-      message: 'Sucursales obtenidas exitosamente',
+      message: 'Áreas obtenidas exitosamente',
       data,
+      meta,
     };
   }
 
